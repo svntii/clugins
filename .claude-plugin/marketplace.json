@@ -1,6 +1,11 @@
 {
   "name": "clugins",
-  "owner": { "name": "svntii" },
+  "owner": {
+    "name": "svntii"
+  },
+  "metadata": {
+    "description": "Claude Code plugins and skills built by svntii with Claude."
+  },
   "plugins": [
     {
       "name": "real-estate-tracker",
