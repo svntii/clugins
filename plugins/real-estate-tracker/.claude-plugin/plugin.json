@@ -1,0 +1,6 @@
+{
+  "name": "real-estate-tracker",
+  "version": "1.0.0",
+  "description": "Skills for agents that read and write a multifamily deal tracker and a sheriff-sale auction tracker in Google Sheets.",
+  "author": { "name": "svntii" }
+}

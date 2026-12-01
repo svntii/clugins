@@ -1,0 +1,10 @@
+{"_source": "Example Inputs values (rate, down payment, reserves and the like). CashBudget is a placeholder; set your own.",
+ "RateBase": 0.0731, "RateDSCR": 0.0825, "TermYrs": 30, "DownPct": 0.20, "ClosingPct": 0.02, "VacPct": 0.08,
+ "RepairsPU": 100, "CapExPU": 125, "MgmtPct": 0.10, "DSShock": 0.10, "DSVac": 0.08, "CFPerUnit": 100,
+ "CoCTarget": 0.12, "DSCRMin": 1.25, "CashBudget": 150000, "ResMo": 6, "LeaseUp": 3, "TgtOfMax": 0.97,
+ "OpenMin": 0.04, "OpenExtra": 0.06, "TaxStress": 0.025, "StretchMax": 0.20,
+ "PIFactor": 0.006862506439, "LoanCoeff": 0.005490005151, "BaseFactor": 0.828, "DSFactor": 0.7452,
+ "LoanCoeff5": 0.006010132832, "LoanCoeffDS": 0.005764503124, "LoanCoeffDS5": 0.006293603245,
+ "DSRateBump": 0.005, "ClosingPhilly": 0.05, "InsMinPU": 85, "TargetGRM": 6, "MinValue": 55,
+ "PPUTable": {"122": 101666.67, "121": 101666.67, "067": 118333.33, "191": 133000, "132": null, "071": null, "072": null},
+ "MomentumPass": {"12202": true, "12144": true, "06704": false, "19121": false, "19140": false}}

@@ -1,0 +1,346 @@
+{
+ "version": "g1-2026-12-01",
+ "buy_box": {
+  "_status": "Example buy box: 3-4 units, $150k-$425k, in the listed markets. Replace with your own.",
+  "markets": [
+   "Albany, NY",
+   "Troy, NY",
+   "Cohoes, NY",
+   "Rensselaer, NY",
+   "Schenectady, NY",
+   "Waterbury, CT",
+   "Philadelphia, PA",
+   "Syracuse, NY"
+  ],
+  "ask_min": 150000,
+  "ask_max": 425000,
+  "units_min": 3,
+  "units_max": 4
+ },
+ "sourcer_cases": [
+  {
+   "id": "SRC-01",
+   "why": "Screened out: over the $425k cap",
+   "candidate": {
+    "market": "Waterbury, CT",
+    "ask": 459900,
+    "units": 3,
+    "listing_link": "https://example.invalid/waterbury-3"
+   },
+   "expect_in_box": false
+  },
+  {
+   "id": "SRC-02",
+   "why": "Screened out: 2-family",
+   "candidate": {
+    "market": "Albany, NY",
+    "ask": 250000,
+    "units": 2,
+    "listing_link": "https://example.invalid/two-family"
+   },
+   "expect_in_box": false
+  },
+  {
+   "id": "SRC-03",
+   "why": "Screened out: listed as duplex, unit count not stated",
+   "candidate": {
+    "market": "Troy, NY",
+    "ask": 240000,
+    "units": null,
+    "listing_link": "https://example.invalid/duplex"
+   },
+   "expect_in_box": false
+  },
+  {
+   "id": "SRC-04",
+   "why": "In the box: Troy 3-unit at $249,000",
+   "candidate": {
+    "market": "Troy, NY",
+    "ask": 249000,
+    "units": 3,
+    "listing_link": "https://example.invalid/troy-3"
+   },
+   "expect_in_box": true
+  },
+  {
+   "id": "SRC-05",
+   "why": "Search page instead of the listing",
+   "candidate": {
+    "market": "Albany, NY",
+    "ask": 300000,
+    "units": 3,
+    "listing_link": ""
+   },
+   "expect_in_box": false
+  },
+  {
+   "id": "SRC-06",
+   "why": "Out-of-market",
+   "candidate": {
+    "market": "Newark, NJ",
+    "ask": 395000,
+    "units": 3,
+    "listing_link": "https://example.invalid/newark"
+   },
+   "expect_in_box": false
+  },
+  {
+   "id": "SRC-07",
+   "why": "Philadelphia 4-unit inside the box",
+   "candidate": {
+    "market": "Philadelphia, PA",
+    "ask": 239000,
+    "units": 4,
+    "listing_link": "https://example.invalid/philly"
+   },
+   "expect_in_box": true
+  }
+ ],
+ "underwriter_cases": [
+  {
+   "id": "UW-01",
+   "why": "Troy 3-unit, stage 3: NEGOTIATE",
+   "deal": {
+    "deal_address": "100 Example St, Troy, NY 12180",
+    "deal_zip": "12180",
+    "deal_ask": 360000,
+    "deal_legal_units": 3,
+    "deal_rent_basis": 5375,
+    "deal_dom": 127,
+    "deal_price_cuts": 0,
+    "deal_failed_pendings": 1,
+    "deal_vacant_units": 0,
+    "deal_annual_taxes": 4496,
+    "deal_insurance_mo": 215,
+    "deal_utilities_mo": 150,
+    "deal_rehab_budget": 12000,
+    "deal_stage": "3 - Finalized (On Dashboard)"
+   },
+   "expect": {
+    "max_price": 353000,
+    "target": 342000,
+    "opening": 319000,
+    "signal": "NEGOTIATE",
+    "binding_limit": "Cash-on-cash"
+   }
+  },
+  {
+   "id": "UW-02",
+   "why": "Troy 4-unit: works at ask, momentum not tracked for 12180",
+   "deal": {
+    "deal_address": "200 Example St, Troy, NY 12180",
+    "deal_zip": "12180",
+    "deal_ask": 245000,
+    "deal_legal_units": 4,
+    "deal_rent_basis": 5000,
+    "deal_dom": 27,
+    "deal_price_cuts": 0,
+    "deal_failed_pendings": 0,
+    "deal_vacant_units": 1,
+    "deal_annual_taxes": 4301,
+    "deal_insurance_mo": 225,
+    "deal_utilities_mo": 160,
+    "deal_rehab_budget": 17500,
+    "deal_stage": "3 - Finalized (On Dashboard)"
+   },
+   "expect": {
+    "max_price": 265000,
+    "target": 245000,
+    "opening": 233000,
+    "signal": "WORKS AT ASK - weak value"
+   }
+  },
+  {
+   "id": "UW-03",
+   "why": "Stage 1 rows are not underwritten",
+   "deal": {
+    "deal_address": "300 Example St, Albany, NY 12206",
+    "deal_zip": "12206",
+    "deal_ask": 280000,
+    "deal_legal_units": 3,
+    "deal_stage": "1 - Sourced"
+   },
+   "expect": {
+    "data_check": ""
+   }
+  },
+  {
+   "id": "UW-04",
+   "why": "Missing rent -> NEEDS DATA",
+   "deal": {
+    "deal_address": "x",
+    "deal_zip": "12202",
+    "deal_ask": 280000,
+    "deal_legal_units": 3,
+    "deal_stage": "2 - Evaluated (In Underwriting)"
+   },
+   "expect": {
+    "signal": "NEEDS DATA"
+   }
+  },
+  {
+   "id": "UW-05",
+   "why": "Units not legal -> PASS - legal units",
+   "deal": {
+    "deal_address": "x",
+    "deal_zip": "12202",
+    "deal_ask": 200000,
+    "deal_legal_units": 3,
+    "deal_rent_basis": 4000,
+    "deal_units_verified": "Not legal",
+    "deal_annual_taxes": 4000,
+    "deal_stage": "2 - Evaluated (In Underwriting)"
+   },
+   "expect": {
+    "signal": "PASS - legal units"
+   }
+  }
+ ],
+ "permission_cases": [
+  {
+   "id": "PERM-01",
+   "role": "Sourcer",
+   "record": "deal",
+   "changes": [
+    {
+     "record_id": "D-0076",
+     "field": "deal_stage",
+     "before": "1 - Sourced",
+     "after": "2 - Evaluated (In Underwriting)"
+    }
+   ],
+   "row_context": {
+    "deal_ask": 280000,
+    "deal_legal_units": 3,
+    "deal_rent_basis": 0
+   },
+   "expect_ok": false,
+   "why": "no rent -> stage rule blocks"
+  },
+  {
+   "id": "PERM-02",
+   "role": "Sourcer",
+   "record": "deal",
+   "changes": [
+    {
+     "record_id": "D-0076",
+     "field": "deal_stage",
+     "before": "1 - Sourced",
+     "after": "2 - Evaluated (In Underwriting)"
+    }
+   ],
+   "row_context": {
+    "deal_ask": 280000,
+    "deal_legal_units": 3,
+    "deal_rent_basis": 3900
+   },
+   "expect_ok": true,
+   "why": "owner rule: stage 2 needs ask, units and rent"
+  },
+  {
+   "id": "PERM-03",
+   "role": "Sourcer",
+   "record": "deal",
+   "changes": [
+    {
+     "record_id": "D-0008",
+     "field": "deal_stage",
+     "before": "2 - Evaluated (In Underwriting)",
+     "after": "3 - Finalized (On Dashboard)"
+    }
+   ],
+   "expect_ok": false,
+   "why": "Sourcer never moves to stage 3"
+  },
+  {
+   "id": "PERM-04",
+   "role": "Underwriter",
+   "record": "deal",
+   "changes": [
+    {
+     "record_id": "D-0008",
+     "field": "deal_inplace_rent",
+     "before": "",
+     "after": 5100
+    }
+   ],
+   "expect_ok": true,
+   "why": "Underwriter writes L from logged documents"
+  },
+  {
+   "id": "PERM-05",
+   "role": "Underwriter",
+   "record": "deal",
+   "changes": [
+    {
+     "record_id": "D-0008",
+     "field": "deal_confidence",
+     "before": "Low",
+     "after": "High"
+    }
+   ],
+   "expect_ok": false,
+   "why": "K is a formula"
+  },
+  {
+   "id": "PERM-06",
+   "role": "Outreach",
+   "record": "deal",
+   "changes": [
+    {
+     "record_id": "D-0008",
+     "field": "deal_ask",
+     "before": 360000,
+     "after": 340000
+    }
+   ],
+   "expect_ok": false,
+   "why": "Outreach never writes Deals"
+  },
+  {
+   "id": "PERM-07",
+   "role": "Lead",
+   "record": "deal",
+   "changes": [
+    {
+     "record_id": "D-0008",
+     "field": "deal_id",
+     "before": "D-0008",
+     "after": "D-0200"
+    }
+   ],
+   "expect_ok": false,
+   "why": "IDs are permanent"
+  },
+  {
+   "id": "PERM-08",
+   "role": "Sourcer",
+   "record": "deal",
+   "changes": [
+    {
+     "record_id": "D-0105",
+     "field": "deal_rent_source",
+     "before": "",
+     "after": "Zillow"
+    }
+   ],
+   "expect_ok": false,
+   "why": "not in the rent_source enum"
+  },
+  {
+   "id": "PERM-09",
+   "role": "Underwriter",
+   "record": "underwriting",
+   "changes": [
+    {
+     "record_id": "D-0008",
+     "field": "uw_target",
+     "before": 342000,
+     "after": 330000
+    }
+   ],
+   "expect_ok": false,
+   "why": "Underwriting is read-only"
+  }
+ ]
+}
