@@ -1,0 +1,1856 @@
+{
+ "version": "1.0.0",
+ "updated": "2026-12-01",
+ "trackers": {
+  "multifamily": {
+   "spreadsheet_id": "<multifamily-tracker-spreadsheet-id>",
+   "title": "Multifamily Investment Tracker"
+  },
+  "auction": {
+   "spreadsheet_id": "<auction-tracker-spreadsheet-id>",
+   "title": "Sheriff-Sale Auction Tracker"
+  }
+ },
+ "enums": {
+  "stage": [
+   "1 - Sourced",
+   "2 - Evaluated (In Underwriting)",
+   "3 - Finalized (On Dashboard)",
+   "4 - Pass / Archived"
+  ],
+  "listing_status": [
+   "Active",
+   "Contingent",
+   "Pending",
+   "Off Market",
+   "Sold",
+   "Unknown"
+  ],
+  "rent_source": [
+   "Verified lease",
+   "Rent roll",
+   "Tax bill",
+   "Listing claim",
+   "Broker claim",
+   "Comp",
+   "Estimate"
+  ],
+  "units_verified": [
+   "Y",
+   "N",
+   "Not legal"
+  ],
+  "area_risk": [
+   "Low",
+   "Medium",
+   "High",
+   "Unknown"
+  ],
+  "confidence": [
+   "High",
+   "Medium",
+   "Low"
+  ],
+  "role": [
+   "Lead",
+   "Sourcer",
+   "Underwriter",
+   "Reviewer",
+   "Outreach",
+   "Lender",
+   "Auction",
+   "Owner"
+  ],
+  "task_status": [
+   "Queued",
+   "In progress",
+   "Needs review",
+   "Reviewed - PASS",
+   "Reviewed - FIX",
+   "Awaiting owner",
+   "Done",
+   "Blocked"
+  ],
+  "reviewer_verdict": [
+   "PASS",
+   "FIX"
+  ],
+  "owner_approval": [
+   "Not needed",
+   "Pending",
+   "Approved",
+   "Edited",
+   "Skipped"
+  ],
+  "signal": [
+   "GOOD DEAL",
+   "WORKS AT ASK - weak value",
+   "NEGOTIATE",
+   "STRETCH",
+   "PASS",
+   "PASS - legal units",
+   "NEEDS DATA"
+  ],
+  "sale_status": [
+   "Scheduled",
+   "Postponed",
+   "Adjourned",
+   "Cancelled",
+   "Sold",
+   "Third-party sale",
+   "Unknown"
+  ],
+  "amount_kind": [
+   "upset",
+   "judgment",
+   "announced at sale",
+   "court-found debt",
+   "none published"
+  ],
+  "screen_verdict": [
+   "Unscreened",
+   "Screen out",
+   "Watch",
+   "Diligence",
+   "Bid candidate"
+  ],
+  "evidence_kind": [
+   "Rent roll",
+   "Lease",
+   "Listing claim",
+   "Broker claim",
+   "Estimate",
+   "HUD FMR",
+   "Comp",
+   "Tax bill",
+   "C of O / ROP",
+   "Rehab estimate",
+   "Inspection",
+   "Photo review",
+   "Other"
+  ],
+  "run_action": [
+   "create",
+   "update",
+   "clear",
+   "stage",
+   "note",
+   "eval",
+   "schema"
+  ]
+ },
+ "records": {
+  "deal": {
+   "tracker": "multifamily",
+   "tab": "Deals",
+   "header_row": 3,
+   "first_row": 4,
+   "id_field": "deal_id",
+   "id_prefix": "D-",
+   "id_width": 4,
+   "fields": [
+    {
+     "col": "A",
+     "key": "deal_address",
+     "type": "text",
+     "writers": [
+      "Sourcer",
+      "Lead"
+     ],
+     "enum": null,
+     "note": "Full street address; unique",
+     "named_range": "deal_address",
+     "formula": false,
+     "required": true
+    },
+    {
+     "col": "B",
+     "key": "deal_market",
+     "type": "text",
+     "writers": [
+      "Sourcer"
+     ],
+     "enum": null,
+     "note": "City, ST",
+     "named_range": "deal_market",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "C",
+     "key": "deal_zip",
+     "type": "text",
+     "writers": [
+      "Sourcer"
+     ],
+     "enum": null,
+     "note": "Store as text (keeps leading 0)",
+     "named_range": "deal_zip",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "D",
+     "key": "deal_listing_status",
+     "type": "enum",
+     "writers": [
+      "Sourcer"
+     ],
+     "enum": "listing_status",
+     "note": "Key only; detail goes in deal_status_notes",
+     "named_range": "deal_listing_status",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "E",
+     "key": "deal_ask",
+     "type": "money",
+     "writers": [
+      "Sourcer"
+     ],
+     "enum": null,
+     "note": "Current ask from the live listing",
+     "named_range": "deal_ask",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "F",
+     "key": "deal_legal_units",
+     "type": "int",
+     "writers": [
+      "Sourcer"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": "deal_legal_units",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "G",
+     "key": "deal_unit_mix",
+     "type": "text",
+     "writers": [
+      "Sourcer"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": "deal_unit_mix",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "H",
+     "key": "deal_units_verified",
+     "type": "enum",
+     "writers": [
+      "Underwriter"
+     ],
+     "enum": "units_verified",
+     "note": "Y only from a logged C of O / ROP document",
+     "named_range": "deal_units_verified",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "I",
+     "key": "deal_rent_basis",
+     "type": "money",
+     "writers": [
+      "Sourcer"
+     ],
+     "enum": null,
+     "note": "$/mo, labeled by deal_rent_source",
+     "named_range": "deal_rent_basis",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "J",
+     "key": "deal_rent_source",
+     "type": "enum",
+     "writers": [
+      "Sourcer",
+      "Underwriter"
+     ],
+     "enum": "rent_source",
+     "note": "Underwriter may raise to Rent roll/Verified lease only from a logged document",
+     "named_range": "deal_rent_source",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "K",
+     "key": "deal_confidence",
+     "type": "enum",
+     "writers": [],
+     "enum": "confidence",
+     "note": "Formula; never type over",
+     "named_range": "deal_confidence",
+     "formula": true,
+     "required": false
+    },
+    {
+     "col": "L",
+     "key": "deal_inplace_rent",
+     "type": "money",
+     "writers": [
+      "Underwriter"
+     ],
+     "enum": null,
+     "note": "$/mo, from logged documents only",
+     "named_range": "deal_inplace_rent",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "M",
+     "key": "deal_dom",
+     "type": "int",
+     "writers": [
+      "Sourcer"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": "deal_dom",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "N",
+     "key": "deal_price_cuts",
+     "type": "money",
+     "writers": [
+      "Sourcer"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": "deal_price_cuts",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "O",
+     "key": "deal_failed_pendings",
+     "type": "int",
+     "writers": [
+      "Sourcer"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": "deal_failed_pendings",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "P",
+     "key": "deal_vacant_units",
+     "type": "int",
+     "writers": [
+      "Sourcer"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": "deal_vacant_units",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "Q",
+     "key": "deal_motivated_seller",
+     "type": "enum",
+     "writers": [
+      "Sourcer"
+     ],
+     "enum": null,
+     "note": "Y only with a direct seller/agent statement",
+     "named_range": "deal_motivated_seller",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "R",
+     "key": "deal_annual_taxes",
+     "type": "money",
+     "writers": [
+      "Sourcer",
+      "Underwriter"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": "deal_annual_taxes",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "S",
+     "key": "deal_insurance_mo",
+     "type": "money",
+     "writers": [
+      "Sourcer"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": "deal_insurance_mo",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "T",
+     "key": "deal_utilities_mo",
+     "type": "money",
+     "writers": [
+      "Sourcer"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": "deal_utilities_mo",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "U",
+     "key": "deal_rehab_budget",
+     "type": "money",
+     "writers": [
+      "Sourcer",
+      "Underwriter"
+     ],
+     "enum": null,
+     "note": "Estimate, not a bid; log an Evidence row with method",
+     "named_range": "deal_rehab_budget",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "V",
+     "key": "deal_tax_stress_override",
+     "type": "pct",
+     "writers": [
+      "Owner"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": "deal_tax_stress_override",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "W",
+     "key": "deal_listing_link",
+     "type": "url",
+     "writers": [
+      "Sourcer"
+     ],
+     "enum": null,
+     "note": "Direct listing page, not a search page",
+     "named_range": "deal_listing_link",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "X",
+     "key": "deal_notes",
+     "type": "text",
+     "writers": [
+      "Sourcer",
+      "Underwriter",
+      "Lead"
+     ],
+     "enum": null,
+     "note": "Append dated sentences; never rewrite others'",
+     "named_range": "deal_notes",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "Y",
+     "key": "deal_stage",
+     "type": "enum",
+     "writers": [
+      "Lead",
+      "Sourcer*"
+     ],
+     "enum": "stage",
+     "note": "*Sourcer: only 1 -> 2 when ask>0, units>0, rent>0 (owner rule 11/30/26)",
+     "named_range": "deal_stage",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "Z",
+     "key": "deal_area_risk",
+     "type": "enum",
+     "writers": [
+      "Sourcer"
+     ],
+     "enum": "area_risk",
+     "note": "",
+     "named_range": "deal_area_risk",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "AA",
+     "key": "deal_status_notes",
+     "type": "text",
+     "writers": [
+      "Sourcer"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": "deal_status_notes",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "AB",
+     "key": "deal_id",
+     "type": "id",
+     "writers": [
+      "Sourcer",
+      "Lead"
+     ],
+     "enum": null,
+     "note": "D-0001...; assigned once by the API (next_id); never reused or edited",
+     "named_range": "deal_id",
+     "formula": false,
+     "required": true
+    },
+    {
+     "col": "AC",
+     "key": "deal_last_run_id",
+     "type": "id",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "Set by the API to the run that last wrote this row",
+     "named_range": "deal_last_run_id",
+     "formula": false,
+     "required": false
+    }
+   ]
+  },
+  "underwriting": {
+   "tracker": "multifamily",
+   "tab": "Underwriting",
+   "header_row": 3,
+   "first_row": 4,
+   "id_field": "uw_deal_id",
+   "read_only": true,
+   "invariant": "row k reads Deals row k; never sort; rank on Dashboard or a filter view",
+   "fields": [
+    {
+     "col": "A",
+     "key": "uw_address",
+     "type": "text",
+     "writers": [],
+     "enum": null,
+     "note": "",
+     "named_range": "uw_address",
+     "formula": true,
+     "required": false
+    },
+    {
+     "col": "B",
+     "key": "uw_rent",
+     "type": "money",
+     "writers": [],
+     "enum": null,
+     "note": "",
+     "named_range": "uw_rent",
+     "formula": true,
+     "required": false
+    },
+    {
+     "col": "J",
+     "key": "uw_max_price",
+     "type": "money",
+     "writers": [],
+     "enum": null,
+     "note": "",
+     "named_range": "uw_max_price",
+     "formula": true,
+     "required": false
+    },
+    {
+     "col": "K",
+     "key": "uw_binding_limit",
+     "type": "text",
+     "writers": [],
+     "enum": null,
+     "note": "",
+     "named_range": "uw_binding_limit",
+     "formula": true,
+     "required": false
+    },
+    {
+     "col": "L",
+     "key": "uw_target",
+     "type": "money",
+     "writers": [],
+     "enum": null,
+     "note": "",
+     "named_range": "uw_target",
+     "formula": true,
+     "required": false
+    },
+    {
+     "col": "M",
+     "key": "uw_negotiation_score",
+     "type": "int",
+     "writers": [],
+     "enum": null,
+     "note": "",
+     "named_range": "uw_negotiation_score",
+     "formula": true,
+     "required": false
+    },
+    {
+     "col": "N",
+     "key": "uw_opening_offer",
+     "type": "money",
+     "writers": [],
+     "enum": null,
+     "note": "",
+     "named_range": "uw_opening_offer",
+     "formula": true,
+     "required": false
+    },
+    {
+     "col": "O",
+     "key": "uw_cf_mo",
+     "type": "money",
+     "writers": [],
+     "enum": null,
+     "note": "",
+     "named_range": "uw_cf_mo",
+     "formula": true,
+     "required": false
+    },
+    {
+     "col": "Q",
+     "key": "uw_dscr",
+     "type": "ratio",
+     "writers": [],
+     "enum": null,
+     "note": "",
+     "named_range": "uw_dscr",
+     "formula": true,
+     "required": false
+    },
+    {
+     "col": "R",
+     "key": "uw_coc",
+     "type": "pct",
+     "writers": [],
+     "enum": null,
+     "note": "",
+     "named_range": "uw_coc",
+     "formula": true,
+     "required": false
+    },
+    {
+     "col": "S",
+     "key": "uw_cash_in",
+     "type": "money",
+     "writers": [],
+     "enum": null,
+     "note": "",
+     "named_range": "uw_cash_in",
+     "formula": true,
+     "required": false
+    },
+    {
+     "col": "W",
+     "key": "uw_signal",
+     "type": "enum",
+     "writers": [],
+     "enum": "signal",
+     "note": "",
+     "named_range": "uw_signal",
+     "formula": true,
+     "required": false
+    },
+    {
+     "col": "X",
+     "key": "uw_confidence",
+     "type": "enum",
+     "writers": [],
+     "enum": "confidence",
+     "note": "",
+     "named_range": "uw_confidence",
+     "formula": true,
+     "required": false
+    },
+    {
+     "col": "Y",
+     "key": "uw_next_action",
+     "type": "text",
+     "writers": [],
+     "enum": null,
+     "note": "",
+     "named_range": "uw_next_action",
+     "formula": true,
+     "required": false
+    },
+    {
+     "col": "AF",
+     "key": "uw_data_check",
+     "type": "text",
+     "writers": [],
+     "enum": null,
+     "note": "",
+     "named_range": "uw_data_check",
+     "formula": true,
+     "required": false
+    },
+    {
+     "col": "AG",
+     "key": "uw_status",
+     "type": "text",
+     "writers": [],
+     "enum": null,
+     "note": "",
+     "named_range": "uw_status",
+     "formula": true,
+     "required": false
+    },
+    {
+     "col": "AH",
+     "key": "uw_deal_id",
+     "type": "id",
+     "writers": [],
+     "enum": null,
+     "note": "Join key; must equal Deals AB on the same row",
+     "named_range": "uw_deal_id",
+     "formula": true,
+     "required": false
+    }
+   ]
+  },
+  "outreach": {
+   "tracker": "multifamily",
+   "tab": "Outreach Log",
+   "header_row": 7,
+   "first_row": 8,
+   "id_field": "out_id",
+   "id_prefix": "O-",
+   "id_width": 4,
+   "fields": [
+    {
+     "col": "A",
+     "key": "out_date_sent",
+     "type": "datetime",
+     "writers": [
+      "Outreach"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "B",
+     "key": "out_address",
+     "type": "text",
+     "writers": [
+      "Outreach"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "G",
+     "key": "out_status",
+     "type": "text",
+     "writers": [
+      "Outreach"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "H",
+     "key": "out_reply",
+     "type": "text",
+     "writers": [
+      "Outreach"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "K",
+     "key": "out_cofo",
+     "type": "text",
+     "writers": [
+      "Outreach",
+      "Underwriter"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "L",
+     "key": "out_rent_roll",
+     "type": "text",
+     "writers": [
+      "Outreach",
+      "Underwriter"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "M",
+     "key": "out_follow_up_due",
+     "type": "date",
+     "writers": [
+      "Outreach"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "O",
+     "key": "out_id",
+     "type": "id",
+     "writers": [
+      "Outreach",
+      "Lead"
+     ],
+     "enum": null,
+     "note": "O-0001...",
+     "named_range": "out_id",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "P",
+     "key": "out_deal_id",
+     "type": "id",
+     "writers": [
+      "Outreach",
+      "Lead"
+     ],
+     "enum": null,
+     "note": "Deal ID, blank if not on Deals",
+     "named_range": "out_deal_id",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "Q",
+     "key": "out_last_run_id",
+     "type": "id",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    }
+   ],
+   "note": "Drafts only. Nothing is sent until Agent Queue owner approval = Approved."
+  },
+  "task": {
+   "tracker": "multifamily",
+   "tab": "Agent Queue",
+   "header_row": 3,
+   "first_row": 4,
+   "id_field": "task_id",
+   "id_prefix": "T-",
+   "id_width": 3,
+   "fields": [
+    {
+     "col": "A",
+     "key": "task_id",
+     "type": "id",
+     "writers": [
+      "Lead"
+     ],
+     "enum": null,
+     "note": "T-001...",
+     "named_range": "task_id",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "C",
+     "key": "task_deal",
+     "type": "text",
+     "writers": [
+      "Lead"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "D",
+     "key": "task_kind",
+     "type": "text",
+     "writers": [
+      "Lead"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "E",
+     "key": "task_agent",
+     "type": "enum",
+     "writers": [
+      "Lead"
+     ],
+     "enum": "role",
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "F",
+     "key": "task_status",
+     "type": "enum",
+     "writers": [
+      "Lead",
+      "(assigned agent)"
+     ],
+     "enum": "task_status",
+     "note": "",
+     "named_range": "task_status",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "G",
+     "key": "task_claimed_at",
+     "type": "datetime",
+     "writers": [
+      "(assigned agent)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "I",
+     "key": "task_result",
+     "type": "text",
+     "writers": [
+      "(assigned agent)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "J",
+     "key": "task_verdict",
+     "type": "text",
+     "writers": [
+      "Reviewer"
+     ],
+     "enum": "reviewer_verdict",
+     "note": "Starts with PASS or FIX",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "K",
+     "key": "task_owner_approval",
+     "type": "enum",
+     "writers": [
+      "Owner"
+     ],
+     "enum": "owner_approval",
+     "note": "Decision record: only the owner writes K/L",
+     "named_range": "task_owner_approval",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "L",
+     "key": "task_decided_on",
+     "type": "date",
+     "writers": [
+      "Owner"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    }
+   ]
+  },
+  "evidence": {
+   "tracker": "multifamily",
+   "tab": "Evidence",
+   "header_row": 3,
+   "first_row": 4,
+   "id_field": "ev_id",
+   "id_prefix": "E-",
+   "id_width": 4,
+   "fields": [
+    {
+     "col": "A",
+     "key": "ev_id",
+     "type": "id",
+     "writers": [
+      "Sourcer",
+      "Underwriter",
+      "Outreach",
+      "Auction"
+     ],
+     "enum": null,
+     "note": "E-0001...",
+     "named_range": "ev_id",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "B",
+     "key": "ev_logged_at",
+     "type": "datetime",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "C",
+     "key": "ev_record_id",
+     "type": "id",
+     "writers": [
+      "Sourcer",
+      "Underwriter",
+      "Outreach",
+      "Auction"
+     ],
+     "enum": null,
+     "note": "D-xxxx or S-xxxx",
+     "named_range": "ev_record_id",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "D",
+     "key": "ev_kind",
+     "type": "enum",
+     "writers": [
+      "Sourcer",
+      "Underwriter",
+      "Outreach",
+      "Auction"
+     ],
+     "enum": "evidence_kind",
+     "note": "",
+     "named_range": "ev_kind",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "E",
+     "key": "ev_field",
+     "type": "text",
+     "writers": [
+      "Sourcer",
+      "Underwriter"
+     ],
+     "enum": null,
+     "note": "Field key it supports, e.g. deal_inplace_rent",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "F",
+     "key": "ev_unit",
+     "type": "text",
+     "writers": [
+      "Sourcer",
+      "Underwriter"
+     ],
+     "enum": null,
+     "note": "Unit label or 'building'",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "G",
+     "key": "ev_value",
+     "type": "number",
+     "writers": [
+      "Sourcer",
+      "Underwriter"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "H",
+     "key": "ev_as_of",
+     "type": "date",
+     "writers": [
+      "Sourcer",
+      "Underwriter"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "I",
+     "key": "ev_source",
+     "type": "text",
+     "writers": [
+      "Sourcer",
+      "Underwriter",
+      "Outreach",
+      "Auction"
+     ],
+     "enum": null,
+     "note": "Where it came from (doc name, listing, data set)",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "J",
+     "key": "ev_method",
+     "type": "text",
+     "writers": [
+      "Sourcer",
+      "Underwriter"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "K",
+     "key": "ev_run_id",
+     "type": "id",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "L",
+     "key": "ev_notes",
+     "type": "text",
+     "writers": [
+      "Sourcer",
+      "Underwriter",
+      "Reviewer"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    }
+   ],
+   "note": "Rent evidence, rehab estimates, C of O, tax bills: one row per fact with its source"
+  },
+  "auction_sale": {
+   "tracker": "auction",
+   "tab": "Sales tracker",
+   "header_row": 1,
+   "first_row": 2,
+   "id_field": "sale_id",
+   "id_prefix": "S-",
+   "id_width": 4,
+   "fields": [
+    {
+     "col": "A",
+     "key": "sale_id",
+     "type": "id",
+     "writers": [
+      "Auction*"
+     ],
+     "enum": null,
+     "note": "S-0001...",
+     "named_range": "sale_id",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "B",
+     "key": "sale_date",
+     "type": "date",
+     "writers": [
+      "Auction*"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": "sale_date",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "D",
+     "key": "sale_state",
+     "type": "enum",
+     "writers": [
+      "Auction*"
+     ],
+     "enum": null,
+     "note": "NJ / NY / CT / PA",
+     "named_range": "sale_state",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "G",
+     "key": "sale_address",
+     "type": "text",
+     "writers": [
+      "Auction*"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": "sale_address",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "I",
+     "key": "sale_amount",
+     "type": "money",
+     "writers": [
+      "Auction*"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": "sale_amount",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "J",
+     "key": "sale_amount_kind",
+     "type": "enum",
+     "writers": [
+      "Auction*"
+     ],
+     "enum": "amount_kind",
+     "note": "",
+     "named_range": "sale_amount_kind",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "K",
+     "key": "sale_status",
+     "type": "enum",
+     "writers": [
+      "Auction*"
+     ],
+     "enum": "sale_status",
+     "note": "",
+     "named_range": "sale_status",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "L",
+     "key": "sale_plaintiff",
+     "type": "text",
+     "writers": [
+      "Auction*"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "M",
+     "key": "sale_docket",
+     "type": "text",
+     "writers": [
+      "Auction*"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "N",
+     "key": "sale_source",
+     "type": "url",
+     "writers": [
+      "Auction*"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "O",
+     "key": "sale_what_to_verify",
+     "type": "text",
+     "writers": [
+      "Auction*"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "P",
+     "key": "sale_status_notes",
+     "type": "text",
+     "writers": [
+      "Auction*"
+     ],
+     "enum": null,
+     "note": "Detail that used to ride in Status (postponements, listed unit type)",
+     "named_range": "sale_status_notes",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "Q",
+     "key": "sale_units_verified",
+     "type": "int",
+     "writers": [
+      "Auction*"
+     ],
+     "enum": null,
+     "note": "Only from a C of O / tax record; blank = unknown",
+     "named_range": "sale_units_verified",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "R",
+     "key": "sale_screen_verdict",
+     "type": "enum",
+     "writers": [
+      "Auction*"
+     ],
+     "enum": "screen_verdict",
+     "note": "",
+     "named_range": "sale_screen_verdict",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "S",
+     "key": "sale_linked_deal_id",
+     "type": "id",
+     "writers": [
+      "Auction*",
+      "Lead"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": "sale_linked_deal_id",
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "T",
+     "key": "sale_last_run_id",
+     "type": "id",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": "sale_last_run_id",
+     "formula": false,
+     "required": false
+    }
+   ],
+   "note": "*Auction writes are PROPOSED until the owner approves them on Agent Map"
+  },
+  "run_log": {
+   "tracker": "multifamily",
+   "tab": "Run Log",
+   "header_row": 3,
+   "first_row": 4,
+   "id_field": "run_id",
+   "append_only": true,
+   "fields": [
+    {
+     "col": "A",
+     "key": "run_id",
+     "type": "id",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "B",
+     "key": "logged_at",
+     "type": "datetime",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "C",
+     "key": "role",
+     "type": "enum",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "D",
+     "key": "session",
+     "type": "text",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "E",
+     "key": "tracker",
+     "type": "text",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "F",
+     "key": "tab",
+     "type": "text",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "G",
+     "key": "record_id",
+     "type": "id",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "H",
+     "key": "field",
+     "type": "text",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "I",
+     "key": "action",
+     "type": "enum",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "J",
+     "key": "before",
+     "type": "text",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "K",
+     "key": "after",
+     "type": "text",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "L",
+     "key": "source",
+     "type": "text",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "M",
+     "key": "reason",
+     "type": "text",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "N",
+     "key": "approval_ref",
+     "type": "text",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "O",
+     "key": "undo",
+     "type": "text",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    }
+   ]
+  },
+  "eval_result": {
+   "tracker": "multifamily",
+   "tab": "Eval Results",
+   "header_row": 3,
+   "first_row": 4,
+   "id_field": "eval_run_id",
+   "append_only": true,
+   "fields": [
+    {
+     "col": "A",
+     "key": "eval_run_id",
+     "type": "id",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "B",
+     "key": "logged_at",
+     "type": "datetime",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "C",
+     "key": "eval_id",
+     "type": "id",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "D",
+     "key": "role",
+     "type": "enum",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "E",
+     "key": "target",
+     "type": "text",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "F",
+     "key": "score",
+     "type": "number",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "G",
+     "key": "passed",
+     "type": "bool",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "H",
+     "key": "n",
+     "type": "int",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "I",
+     "key": "details",
+     "type": "text",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    },
+    {
+     "col": "J",
+     "key": "golden_version",
+     "type": "text",
+     "writers": [
+      "(API)"
+     ],
+     "enum": null,
+     "note": "",
+     "named_range": null,
+     "formula": false,
+     "required": false
+    }
+   ]
+  }
+ },
+ "roles": {
+  "Lead": {
+   "creates_tasks": true,
+   "may_write": [
+    "deal.deal_stage",
+    "deal.deal_notes",
+    "task.*",
+    "outreach.out_id",
+    "outreach.out_deal_id"
+   ],
+   "needs_owner": [
+    "anything sent",
+    "offer/counter/bid",
+    "spend",
+    "Inputs change"
+   ]
+  },
+  "Sourcer": {
+   "may_write": [
+    "deal.<new rows>",
+    "evidence.*"
+   ],
+   "stage_rule": "1 -> 2 only, when ask>0, legal units>0 and a rent>0"
+  },
+  "Underwriter": {
+   "may_write": [
+    "deal.deal_units_verified",
+    "deal.deal_rent_source",
+    "deal.deal_inplace_rent",
+    "deal.deal_annual_taxes",
+    "deal.deal_rehab_budget",
+    "evidence.*"
+   ],
+   "only_from": "documents logged in Outreach Log / Evidence"
+  },
+  "Reviewer": {
+   "may_write": [
+    "task.task_verdict",
+    "task notes",
+    "eval_result (via run_evals)"
+   ]
+  },
+  "Outreach": {
+   "may_write": [
+    "outreach.*"
+   ],
+   "never": [
+    "send anything"
+   ]
+  },
+  "Lender": {
+   "may_write": [
+    "task.task_result"
+   ]
+  },
+  "Auction": {
+   "may_write": [
+    "task.task_result"
+   ],
+   "proposed": [
+    "auction_sale.*",
+    "evidence.*"
+   ]
+  },
+  "Owner": {
+   "may_write": [
+    "*"
+   ]
+  }
+ },
+ "rules": [
+  "Address rows by ID (Deal ID, Task ID, Sale ID), never by row number; row numbers change.",
+  "Every write appends Run Log rows (one per changed cell) with before/after, source and undo, and sets the row's Last Run ID.",
+  "Never sort Underwriting or the Dashboard; never use pasteData on a filtered tab (it skips hidden rows).",
+  "Formulas (Underwriting, Dashboard, Deals K, DSCR Proposal) are read-only to agents.",
+  "Inputs values change only with the owner's yes, logged on Run Log with approval_ref.",
+  "Nothing is sent, offered, bid or spent until Agent Queue owner approval = Approved.",
+  "A new session reads Start Here, Agent Map, Health, the open Agent Queue rows and the last 50 Run Log rows before working."
+ ]
+}

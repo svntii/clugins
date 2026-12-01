@@ -1,0 +1,11 @@
+{
+  "name": "clugins",
+  "owner": { "name": "svntii" },
+  "plugins": [
+    {
+      "name": "real-estate-tracker",
+      "source": "./plugins/real-estate-tracker",
+      "description": "Skills for agents that read and write a multifamily deal tracker and a sheriff-sale auction tracker in Google Sheets."
+    }
+  ]
+}
