@@ -62,7 +62,7 @@ declines a card it should not do).
 
 ## Router and checker (Jev)
 
-`worker/dispatcher.py` uses Jev (TypeSafe) because it costs about $0.04 per
+The dispatcher (`cloudflare/` or `worker/`) uses Jev (TypeSafe) because it costs about $0.04 per
 million input tokens, far less than a Claude turn.
 
 Routing an `auto` card, four questions in one call:
@@ -85,15 +85,20 @@ should be routed to `claude` by hand.
 
 ## Setup (saint)
 
-1. In Notion, make an internal integration (Settings > Connections > Develop or manage integrations). Share it with the Agent Queue database only. Copy its token.
-2. Get a TypeSafe key at console.typesafe.ai (optional; without it the queue still works, just without routing and checking).
-3. Copy `worker/config.example.env` to `worker/.env` outside git, fill it in. `NOTION_QUEUE_DB` is the id in the database URL.
-4. Point `LOCAL_AGENT_CMD` at your local agent. It gets the card as JSON on stdin and prints the result, as text or as `{"result": "...", "link": "..."}`.
-5. For Instinct, set `INSTINCT_ADDRESS`. Mails are saved to `outbox/` until you set `INSTINCT_SEND=1` and the SMTP fields (use an app password).
-6. Run `python3 dispatcher.py --once` to test, then leave `python3 dispatcher.py` running or call `--once` from cron.
+The dispatcher runs in one of two places:
+
+- **Cloudflare (recommended)**: `cloudflare/` runs it every 30 minutes on the free plan, with nothing on your computer. Steps are in `cloudflare/README.md`. The local lane falls back to claude there.
+- **Your own machine**: `worker/` is the same dispatcher in Python, for when the local lane matters. Steps:
+  1. Make a Notion internal integration and share it with the Agent Queue database only.
+  2. Optionally get a TypeSafe key at console.typesafe.ai.
+  3. Copy `worker/config.example.env` to `worker/.env` (git ignores it) and fill it in. `NOTION_QUEUE_DB` is the id in the database link.
+  4. Point `LOCAL_AGENT_CMD` at your local agent. It gets the card as JSON on stdin and prints the result, as text or as `{"result": "...", "link": "..."}`.
+  5. For Instinct, set `INSTINCT_ADDRESS`. Mails are saved to `outbox/` until you set `INSTINCT_SEND=1` and the SMTP fields.
+  6. Run `python3 dispatcher.py --once` to test, then leave it running or call `--once` from cron.
+
+Don't run both at once against the same queue.
 
 ## Later
 
-A remote MCP server on Cloudflare Workers (free plan, GitHub sign-in, Jev
-through the Workers AI binding) would let Claude call `route` and `check` as
-tools from any surface. v1 does not need it.
+An MCP endpoint at `/mcp` on the same Cloudflare Worker (GitHub sign-in) would
+let Claude call `route` and `check` as tools from any surface. Not built yet.

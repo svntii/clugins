@@ -1,0 +1,30 @@
+# Agent Queue dispatcher on Cloudflare Workers (free plan).
+# Secrets are set with `npx wrangler secret put NAME`, never in this file:
+#   NOTION_TOKEN, NOTION_QUEUE_DB            required
+#   TYPESAFE_API_KEY                         optional, else the Workers AI binding is used
+#   GITHUB_TOKEN                             optional, for the code lane
+name = "agent-queue"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false   # no public URL until the MCP endpoint exists
+
+# Keeps each run's log line, viewable in the dashboard under Observability.
+[observability]
+enabled = true
+
+[triggers]
+crons = ["*/30 * * * *"]   # every 30 minutes
+
+# Jev through Workers AI, no TypeSafe key needed.
+[ai]
+binding = "AI"
+
+[vars]
+CODE_LANE_REPO = ""      # e.g. "svntii/some-repo" to open issues for code-lane cards
+INSTINCT_SEND = "0"      # "1" to mail instinct-lane cards; needs the binding below
+
+# Mail to Instinct. Verify the Instinct address in Cloudflare Email Routing
+# first, set INSTINCT_ADDRESS and MAIL_FROM as secrets, then uncomment.
+# Cloudflare only delivers to verified addresses, so no address goes here.
+# [[send_email]]
+# name = "INSTINCT_MAIL"
