@@ -39,13 +39,27 @@ export const CHECKS = {
 // ---------- Jev ----------
 
 export function jevReady(env) {
-  return Boolean(env.TYPESAFE_API_KEY || env.AI);
+  return Boolean(env.AI || env.TYPESAFE_API_KEY);
 }
 
-// Uses a TypeSafe key if set, otherwise the Workers AI binding (no key needed).
+export const JEV_AI_MODEL = "typesafe/jev-1.14.0";
+
+// Workers AI first (billed to Cloudflare at $0.042 per million input tokens,
+// output free, no key), TypeSafe's own API as the backup if the binding is
+// missing or fails.
 export async function askJev(env, state, questions, fetchFn = fetch) {
-  const body = { model: env.JEV_MODEL || "jev-latest", state, questions };
+  let aiError;
+  if (env.AI) {
+    try {
+      const out = await env.AI.run(env.JEV_AI_MODEL || JEV_AI_MODEL, { state, questions });
+      if (out && out.answers) return out.answers;
+      throw new Error("Workers AI returned no answers");
+    } catch (e) {
+      aiError = e;
+    }
+  }
   if (env.TYPESAFE_API_KEY) {
+    const body = { model: env.JEV_MODEL || "jev-latest", state, questions };
     for (let attempt = 0, delay = 500; ; attempt++, delay *= 2) {
       const res = await fetchFn(env.TYPESAFE_API_URL || TYPESAFE_URL, {
         method: "POST",
@@ -60,11 +74,7 @@ export async function askJev(env, state, questions, fetchFn = fetch) {
       return (await res.json()).answers;
     }
   }
-  if (env.AI) {
-    const out = await env.AI.run(env.JEV_AI_MODEL || "typesafe/jev", { state, questions });
-    return out.answers || out;
-  }
-  throw new Error("Jev is not set up");
+  throw aiError || new Error("Jev is not set up");
 }
 
 const choice = (instructions, criteria) => ({ type: "choice", instructions, criteria });

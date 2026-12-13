@@ -90,8 +90,10 @@ Instinct that can't read Notion.
 
 ## Router and checker (Jev)
 
-The dispatcher (`cloudflare/` or `worker/`) uses Jev (TypeSafe) because it costs about $0.04 per
-million input tokens, far less than a Claude turn.
+The dispatcher (`cloudflare/` or `worker/`) uses Jev (TypeSafe) because it costs $0.042 per
+million input tokens with free output, far less than a Claude turn. The Cloudflare
+Worker calls it through Workers AI (`typesafe/jev-1.14.0`, no key) and falls back to
+TypeSafe's API with `TYPESAFE_API_KEY`. The Python worker calls TypeSafe's API.
 
 Routing an `auto` card, four questions in one call:
 
