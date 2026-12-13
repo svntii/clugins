@@ -23,7 +23,7 @@ plugins/<plugin>/skills/<skill>/SKILL.md
 | Plugin | Skills |
 |---|---|
 | `real-estate-tracker` | `tracker-agent-api`: how agents read and write the deal and auction trackers, with a schema, write validation, a run log and evals. |
-| `agent-handoff` | `handoff`: post easy tasks to the Notion Agent Queue and read results back. Ships a stdlib dispatcher that routes and checks cards with Jev (`worker/`) and the agent-agnostic protocol (`docs/agent-handoff.md`). |
+| `agent-handoff` | `handoff`: post easy tasks to the Notion Agent Queue and read results back. Ships a dispatcher that routes and checks cards with Jev, as a scheduled Cloudflare Worker (`cloudflare/`) or a local Python worker (`worker/`), and the agent-agnostic protocol (`docs/agent-handoff.md`). |
 
 ## Adding a plugin or skill
 
