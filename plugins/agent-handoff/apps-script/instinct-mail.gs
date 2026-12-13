@@ -3,6 +3,7 @@
 // Script properties: SECRET (a long random string, the same as the Worker's
 // GMAIL_SCRIPT_SECRET) and INSTINCT_ADDRESS (your Instinct inbox).
 // It only ever mails INSTINCT_ADDRESS; callers can't choose the recipient.
+// MailApp needs only permission to send mail as you, not to read your mailbox.
 function doPost(e) {
   const props = PropertiesService.getScriptProperties();
   const data = JSON.parse((e.postData && e.postData.contents) || '{}');
@@ -11,6 +12,6 @@ function doPost(e) {
   }
   const subject = String(data.subject || '').replace(/[\r\n]+/g, ' ').slice(0, 200);
   const body = String(data.body || '').slice(0, 20000);
-  GmailApp.sendEmail(props.getProperty('INSTINCT_ADDRESS'), subject, body);
+  MailApp.sendEmail(props.getProperty('INSTINCT_ADDRESS'), subject, body);
   return ContentService.createTextOutput('sent');
 }
