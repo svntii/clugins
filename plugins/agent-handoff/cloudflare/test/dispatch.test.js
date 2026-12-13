@@ -77,12 +77,28 @@ test("local lane falls back to claude in the cloud", async () => {
   assert.match(q.updates[0][1].check, /can't reach your computer/);
 });
 
-test("instinct lane with mail off goes to claude and sends nothing", async () => {
+test("instinct lane with mail off waits in Notion and sends nothing", async () => {
   const q = new FakeQueue();
   let made = false;
   const lane = await d.handleSubmitted({}, q, card({ lane: "instinct" }), { makeMessage: async () => { made = true; } });
-  assert.equal(lane, "claude");
+  assert.equal(lane, "instinct (waiting)");
   assert.equal(made, false);
+  assert.equal(q.updates[0][1].lane, "instinct");
+  assert.equal(q.updates[0][1].check, d.INSTINCT_WAITING);
+  assert.equal("status" in q.updates[0][1], false);
+});
+
+test("auto card routed to instinct keeps the routing note and waits", async () => {
+  const q = new FakeQueue();
+  await d.handleSubmitted(KEY, q, card(), { ask: async () => routeAnswers({ lane: "instinct" }) });
+  assert.equal(q.updates[0][1].lane, "instinct");
+  assert.match(q.updates[0][1].check, /route: jev=instinct[\s\S]*waiting for Instinct/);
+});
+
+test("runOnce leaves instinct cards alone while mail is off", async () => {
+  const q = new FakeQueue({ submitted: [card({ lane: "instinct", check: d.INSTINCT_WAITING })] });
+  await d.runOnce({}, { queue: q });
+  assert.equal(q.updates.length, 0);
 });
 
 test("instinct lane mails only when turned on", async () => {

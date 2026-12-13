@@ -4,6 +4,7 @@ Run on your own machine:  python3 dispatcher.py           (loop, every POLL_SECO
                           python3 dispatcher.py --once    (one pass, for cron)
 
 Rules it keeps (see ../docs/agent-handoff.md):
+- Instinct reads the queue itself, so instinct-lane cards wait in Notion for it.
 - It never pays, posts, signs in or messages a person. The only things it sends
   are the optional mail to your own Instinct address and an optional GitHub
   issue in a repo you name.
@@ -129,11 +130,19 @@ def run_local(card):
     return out[:RESULT_LIMIT], None, None
 
 
-def instinct_mail(card):
-    """Write the task as a mail to your Instinct address, subject "[AQ-12] Title".
+INSTINCT_WAITING = "instinct: waiting for Instinct to pick it up"
 
-    Saves it to OUTBOX_DIR (default ./outbox). Sends it only if INSTINCT_SEND=1
-    and SMTP_HOST, SMTP_USER, SMTP_PASSWORD and INSTINCT_ADDRESS are set.
+
+def instinct_mail_on():
+    return os.environ.get("INSTINCT_SEND") == "1"
+
+
+def instinct_mail(card):
+    """Optional: mail the task to your Instinct address, subject "[AQ-12] Title".
+
+    Only used when INSTINCT_SEND=1, with SMTP_HOST, SMTP_USER, SMTP_PASSWORD and
+    INSTINCT_ADDRESS set. Keeps a copy in OUTBOX_DIR (default ./outbox). By
+    default Instinct reads the queue in Notion instead.
     """
     msg = EmailMessage()
     msg["Subject"] = f"[{card['id']}] {card['title']}"
@@ -147,13 +156,11 @@ def instinct_mail(card):
     outbox = Path(os.environ.get("OUTBOX_DIR", "outbox"))
     outbox.mkdir(exist_ok=True)
     (outbox / f"{card['id'] or card['page_id']}.eml").write_bytes(bytes(msg))
-    if os.environ.get("INSTINCT_SEND") == "1":
-        import smtplib
-        with smtplib.SMTP_SSL(os.environ["SMTP_HOST"], int(os.environ.get("SMTP_PORT", "465"))) as s:
-            s.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
-            s.send_message(msg)
-        return "mailed to Instinct"
-    return "mail saved to outbox"
+    import smtplib
+    with smtplib.SMTP_SSL(os.environ["SMTP_HOST"], int(os.environ.get("SMTP_PORT", "465"))) as s:
+        s.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+        s.send_message(msg)
+    return "mailed to Instinct"
 
 
 def code_issue(card):
@@ -189,6 +196,11 @@ def handle_submitted(q, card, log=print):
                  check=(note + "\n" if note else "") + line)
         log(f"{card['id']} local -> {status}")
     elif lane == "instinct":
+        if not instinct_mail_on():
+            # Leave it submitted in the instinct lane; Instinct claims it from Notion.
+            q.update(card["page_id"], lane="instinct", check=(note + "\n" if note else "") + INSTINCT_WAITING)
+            log(f"{card['id']} instinct: waiting")
+            return
         what = instinct_mail(card)
         q.update(card["page_id"], status="working", handled_by="instinct",
                  check=(note + "\n" if note else "") + f"instinct: {what}")
@@ -211,6 +223,8 @@ def handle_completed(q, card, log=print):
 
 def run_once(q, log=print):
     for card in q.cards("submitted"):
+        if card["lane"] == "instinct" and not instinct_mail_on():
+            continue  # Instinct pulls these itself
         handle_submitted(q, card, log)
     for card in q.cards("completed"):
         handle_completed(q, card, log)

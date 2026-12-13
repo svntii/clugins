@@ -144,16 +144,34 @@ class LaneTests(unittest.TestCase):
         self.assertEqual(len(q.updates), 1)
         self.assertEqual(q.updates[0][1]["lane"], "claude")
 
-    def test_instinct_lane_saves_mail_without_sending(self):
+    def test_instinct_lane_waits_in_notion_when_mail_is_off(self):
         q = FakeQueue({})
         with tempfile.TemporaryDirectory() as d, \
                 mock.patch.dict(os.environ, {"OUTBOX_DIR": d}, clear=True), \
                 mock.patch("smtplib.SMTP_SSL") as smtp:
             dispatcher.handle_submitted(q, card(lane="instinct"), log=lambda *_: None)
-            mail = (Path(d) / "AQ-1.eml").read_text()
+            self.assertEqual(list(Path(d).iterdir()), [])
         smtp.assert_not_called()
+        self.assertEqual(q.updates[-1][1], {"lane": "instinct", "check": dispatcher.INSTINCT_WAITING})
+
+    def test_instinct_lane_mails_when_turned_on(self):
+        q = FakeQueue({})
+        env = {"INSTINCT_SEND": "1", "INSTINCT_ADDRESS": "i@example.com", "SMTP_HOST": "h",
+               "SMTP_USER": "u@example.com", "SMTP_PASSWORD": "p"}
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.dict(os.environ, dict(env, OUTBOX_DIR=d), clear=True), \
+                mock.patch("smtplib.SMTP_SSL") as smtp:
+            dispatcher.handle_submitted(q, card(lane="instinct"), log=lambda *_: None)
+            mail = (Path(d) / "AQ-1.eml").read_text()
+        smtp.return_value.__enter__.return_value.send_message.assert_called_once()
         self.assertIn("[AQ-1] Summarise the lease PDF", mail)
-        self.assertEqual(q.updates[-1][1]["handled_by"], "instinct")
+        self.assertEqual(q.updates[-1][1]["status"], "working")
+
+    def test_run_once_skips_instinct_cards_while_mail_is_off(self):
+        q = FakeQueue({"submitted": [card(lane="instinct", check=dispatcher.INSTINCT_WAITING)]})
+        with mock.patch.dict(os.environ, {}, clear=True):
+            dispatcher.run_once(q, log=lambda *_: None)
+        self.assertEqual(q.updates, [])
 
     def test_completed_cards_get_checked_once(self):
         q = FakeQueue({"completed": [card(status="completed", result="x"),

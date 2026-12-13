@@ -1,6 +1,7 @@
 // Agent Queue dispatcher for Cloudflare Workers. Same rules as worker/dispatcher.py
 // and ../docs/agent-handoff.md, adapted for the cloud:
 // - The local lane can't reach a home computer, so local cards go to claude.
+// - Instinct reads the queue itself: instinct-lane cards wait in Notion for it.
 // - It never pays, posts, signs in or messages a person. The only things it can
 //   send are a mail to your own verified Instinct address and a GitHub issue in a
 //   repo you name, and only when you turn those on.
@@ -203,11 +204,18 @@ export class Queue {
 
 // ---------- Lanes ----------
 
-// Mail to your own Instinct address through Cloudflare Email Routing. Needs the
-// INSTINCT_MAIL send_email binding (only verified addresses can receive) and
-// INSTINCT_SEND = "1". Returns null when mail is off.
+export const INSTINCT_WAITING = "instinct: waiting for Instinct to pick it up";
+
+export function instinctMailOn(env) {
+  return env.INSTINCT_SEND === "1" && Boolean(env.INSTINCT_MAIL && env.INSTINCT_ADDRESS && env.MAIL_FROM);
+}
+
+// Optional: mail the card to your own Instinct address through Cloudflare Email
+// Routing. Needs the INSTINCT_MAIL send_email binding (only verified addresses
+// can receive) and INSTINCT_SEND = "1". Returns null when mail is off. By
+// default Instinct reads the queue in Notion instead.
 export async function instinctMail(env, card, makeMessage) {
-  if (env.INSTINCT_SEND !== "1" || !env.INSTINCT_MAIL || !env.INSTINCT_ADDRESS || !env.MAIL_FROM) return null;
+  if (!instinctMailOn(env)) return null;
   const subject = `[${card.id}] ${card.title}`.replace(/[\r\n]+/g, " ");
   const body = [
     card.title, "",
@@ -266,8 +274,9 @@ export async function handleSubmitted(env, q, card, deps = {}) {
   if (lane === "instinct") {
     const sent = await instinctMail(env, card, deps.makeMessage);
     if (!sent) {
-      await q.update(card.page_id, { lane: "claude", check: join(note, "instinct: mail to Instinct is off, sent to claude") });
-      return "claude";
+      // Leave it submitted in the instinct lane; Instinct claims it from Notion.
+      await q.update(card.page_id, { lane: "instinct", check: join(note, INSTINCT_WAITING) });
+      return "instinct (waiting)";
     }
     await q.update(card.page_id, { lane, status: "working", handled_by: "instinct", check: join(note, `instinct: ${sent}`) });
     return "instinct";
@@ -295,6 +304,7 @@ export async function runOnce(env, deps = {}) {
   const log = [];
   for (const card of await q.cards("submitted")) {
     if (card.lane === "claude") continue; // Claude's own cards need no routing
+    if (card.lane === "instinct" && !instinctMailOn(env)) continue; // Instinct pulls these itself
     log.push(`${card.id} -> ${await handleSubmitted(env, q, card, deps)}`);
   }
   for (const card of await q.cards("completed")) {
