@@ -84,14 +84,22 @@ nothing that expires.
 
 "Anyone" means anyone with the link can call the script, but it answers
 "forbidden" without the secret and never mails anyone but your Instinct address.
-`INSTINCT_SEND = "1"` in `wrangler.toml` means mail starts as soon as the two
-secrets exist. Set it to `"0"` to stop. If you change the script later, deploy a
-new version under **Manage deployments** so the URL stays the same.
+7. In the same place, add a **Text** variable `INSTINCT_SEND` set to `1`. Mail
+   starts once it and the two values above exist. Set it to `0` to stop.
+
+`wrangler.toml` has `keep_vars = true` and no `[vars]` block, so variables you
+set in the dashboard stay through every deploy from GitHub. Keep it that way: a
+value added to `wrangler.toml` would replace the dashboard's on each deploy.
+
+The script sends with `MailApp`, which only asks to send mail as you, not to
+read your mailbox. If you change the script later, deploy a new version under
+**Manage deployments** (pencil icon > Version: New version) so the URL stays the
+same; Google asks you to allow it again when the permission changes.
 
 ## Optional
 
 - `TYPESAFE_API_KEY` (secret): backup for when Workers AI fails.
-- Code lane: set `CODE_LANE_REPO` in `wrangler.toml` and add a `GITHUB_TOKEN` secret that can only open issues in that repo.
+- Code lane: add a **Text** variable `CODE_LANE_REPO` (owner/repo) in the dashboard and add a `GITHUB_TOKEN` secret that can only open issues in that repo.
 
 ## With the CLI instead
 

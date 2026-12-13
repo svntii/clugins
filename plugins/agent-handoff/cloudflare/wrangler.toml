@@ -9,6 +9,12 @@
 name = "clugins"   # must match the Worker's name in Cloudflare
 main = "src/index.js"
 compatibility_date = "2026-12-01"
+# Plain-text variables live in the dashboard (Settings > Variables and Secrets),
+# not here, and keep_vars stops each deploy from wiping them. Don't add a [vars]
+# block: a value set here would override the dashboard on every deploy.
+#   INSTINCT_SEND   "1" mails each Instinct card through the Apps Script; unset or "0" is off
+#   CODE_LANE_REPO  e.g. "svntii/some-repo" to open issues for code-lane cards
+keep_vars = true
 workers_dev = true    # public URL for the Notion webhook and /bump, both need a secret
 
 # Lets Cloudflare's pull request builds make a preview version (`wrangler preview`).
@@ -27,6 +33,3 @@ crons = ["*/30 * * * *"]   # backup; the Notion webhook runs it as soon as a car
 [ai]
 binding = "AI"
 
-[vars]
-CODE_LANE_REPO = ""      # e.g. "svntii/some-repo" to open issues for code-lane cards
-INSTINCT_SEND = "1"      # mail goes out only once the two GMAIL_SCRIPT_* secrets exist; "0" turns it off
