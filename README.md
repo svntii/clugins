@@ -15,6 +15,7 @@ plugins/<plugin>/skills/<skill>/SKILL.md
 ```
 /plugin marketplace add svntii/clugins
 /plugin install real-estate-tracker@clugins
+/plugin install agent-handoff@clugins
 ```
 
 ## Plugins
@@ -22,6 +23,7 @@ plugins/<plugin>/skills/<skill>/SKILL.md
 | Plugin | Skills |
 |---|---|
 | `real-estate-tracker` | `tracker-agent-api`: how agents read and write the deal and auction trackers, with a schema, write validation, a run log and evals. |
+| `agent-handoff` | `handoff`: post easy tasks to the Notion Agent Queue and read results back. Ships a stdlib dispatcher that routes and checks cards with Jev (`worker/`) and the agent-agnostic protocol (`docs/agent-handoff.md`). |
 
 ## Adding a plugin or skill
 
