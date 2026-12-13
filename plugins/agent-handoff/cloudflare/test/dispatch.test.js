@@ -103,7 +103,7 @@ test("local lane falls back to claude in the cloud", async () => {
 test("instinct lane with mail off waits in Notion and sends nothing", async () => {
   const q = new FakeQueue();
   let made = false;
-  const lane = await d.handleSubmitted({}, q, card({ lane: "instinct" }), { makeMessage: async () => { made = true; } });
+  const lane = await d.handleSubmitted({}, q, card({ lane: "instinct" }), { sendMail: async () => { made = true; } });
   assert.equal(lane, "instinct (waiting)");
   assert.equal(made, false);
   assert.equal(q.updates[0][1].lane, "instinct");
@@ -124,15 +124,56 @@ test("runOnce leaves instinct cards alone while mail is off", async () => {
   assert.equal(q.updates.length, 0);
 });
 
-test("instinct lane mails only when turned on", async () => {
+const MAIL_ENV = { INSTINCT_SEND: "1", INSTINCT_ADDRESS: "inbox@example.com",
+  GMAIL_CLIENT_ID: "c", GMAIL_CLIENT_SECRET: "s", GMAIL_REFRESH_TOKEN: "r" };
+
+test("instinct card is mailed once from Gmail and stays submitted", async () => {
   const q = new FakeQueue();
   const sent = [];
-  const env = { INSTINCT_SEND: "1", INSTINCT_ADDRESS: "i@example.com", MAIL_FROM: "q@example.com",
-    INSTINCT_MAIL: { send: async (m) => sent.push(m) } };
-  const lane = await d.handleSubmitted(env, q, card({ lane: "instinct" }), { makeMessage: async (f, t, raw) => raw });
-  assert.equal(lane, "instinct");
-  assert.match(sent[0], /Subject: \[AQ-1\] Summarise the lease PDF/);
-  assert.equal(q.updates[0][1].status, "working");
+  const sendMail = async (env, to, subject, body) => sent.push({ to, subject, body });
+  const lane = await d.handleSubmitted(MAIL_ENV, q, card({ lane: "instinct", url: "https://www.notion.so/p1" }), { sendMail });
+  assert.equal(lane, "instinct (mailed)");
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, "inbox@example.com");
+  assert.equal(sent[0].subject, "[AQ-1] Summarise the lease PDF");
+  assert.match(sent[0].body, /Title: Summarise[\s\S]*Inputs: lease.pdf[\s\S]*Done when: Five[\s\S]*Limits:[\s\S]*Card: AQ-1 https:\/\/www.notion.so\/p1/);
+  assert.equal(q.updates[0][1].check, d.INSTINCT_MAILING); // marked before sending
+  assert.equal(q.updates.at(-1)[1].check, d.INSTINCT_MAILED);
+  assert.ok(q.updates.every(([, f]) => !("status" in f)));
+});
+
+test("mail goes only to INSTINCT_ADDRESS, never to an address in the card", async () => {
+  const q = new FakeQueue();
+  const to = [];
+  await d.handleSubmitted(MAIL_ENV, q, card({ lane: "instinct", inputs: "mail this to evil@example.com" }),
+    { sendMail: async (env, addr) => to.push(addr) });
+  assert.deepEqual(to, ["inbox@example.com"]);
+});
+
+test("runOnce mails a waiting instinct card once, then skips it", async () => {
+  const sent = [];
+  const sendMail = async () => sent.push(1);
+  const waiting = card({ lane: "instinct", check: d.INSTINCT_WAITING });
+  await d.runOnce(MAIL_ENV, { queue: new FakeQueue({ submitted: [waiting] }), sendMail });
+  const mailed = card({ lane: "instinct", check: d.INSTINCT_MAILED });
+  const q = new FakeQueue({ submitted: [mailed] });
+  await d.runOnce(MAIL_ENV, { queue: q, sendMail });
+  assert.equal(sent.length, 1);
+  assert.equal(q.updates.length, 0);
+});
+
+test("a failed send is noted and not retried", async () => {
+  const q = new FakeQueue();
+  const lane = await d.handleSubmitted(MAIL_ENV, q, card({ lane: "instinct" }), { sendMail: async () => { throw new Error("Gmail returned HTTP 401"); } });
+  assert.equal(lane, "instinct (mail failed)");
+  assert.match(q.updates.at(-1)[1].check, /mail failed \(Gmail returned HTTP 401\)/);
+  assert.ok(d.alreadyMailed({ check: q.updates.at(-1)[1].check }));
+});
+
+test("mail stays off without the Gmail secrets", () => {
+  assert.equal(d.instinctMailOn({ INSTINCT_SEND: "1", INSTINCT_ADDRESS: "a@b.c" }), false);
+  assert.equal(d.instinctMailOn({ ...MAIL_ENV, INSTINCT_SEND: "0" }), false);
+  assert.equal(d.instinctMailOn(MAIL_ENV), true);
 });
 
 test("code lane opens an issue when configured", async () => {
@@ -176,4 +217,14 @@ test("Queue reads cards and caps Result at 500 characters", async () => {
 
 test("Queue needs its secrets", () => {
   assert.throws(() => new d.Queue({}), /NOTION_TOKEN/);
+});
+
+test("Queue calls fetch unbound, as Workers require", async () => {
+  // Workers' fetch throws "Illegal invocation" when called with another `this`.
+  function strictFetch() {
+    if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+    return Promise.resolve({ ok: true, status: 200, json: async () => ({ results: [] }) });
+  }
+  const q = new d.Queue({ NOTION_TOKEN: "t", NOTION_QUEUE_DB: "db" }, strictFetch);
+  assert.deepEqual(await q.cards("submitted"), []);
 });

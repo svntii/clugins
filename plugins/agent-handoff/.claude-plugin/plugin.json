@@ -1,6 +1,6 @@
 {
   "name": "agent-handoff",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Hand easy tasks from Claude to other agents through a shared Notion queue, with Jev as a cheap router and result checker.",
   "author": {
     "name": "svntii"

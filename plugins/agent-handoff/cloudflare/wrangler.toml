@@ -3,10 +3,14 @@
 #   NOTION_TOKEN, NOTION_QUEUE_DB            required
 #   TYPESAFE_API_KEY                         optional backup if Workers AI fails
 #   GITHUB_TOKEN                             optional, for the code lane
+#   NOTION_WEBHOOK_SECRET                    optional, Notion webhook pushes (see README)
+#   BUMP_TOKEN                               optional, lets an agent POST /bump
+#   GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET,
+#   GMAIL_REFRESH_TOKEN, INSTINCT_ADDRESS    optional, mail Instinct cards from your Gmail
 name = "clugins"   # must match the Worker's name in Cloudflare
 main = "src/index.js"
 compatibility_date = "2026-12-01"
-workers_dev = false   # no public URL until the MCP endpoint exists
+workers_dev = true    # public URL for the Notion webhook and /bump, both need a secret
 
 # Lets Cloudflare's pull request builds make a preview version (`wrangler preview`).
 # Previews don't run the cron, so they never touch the queue.
@@ -17,7 +21,7 @@ workers_dev = false   # no public URL until the MCP endpoint exists
 enabled = true
 
 [triggers]
-crons = ["*/5 * * * *"]   # every 5 minutes
+crons = ["*/30 * * * *"]   # backup; the Notion webhook runs it as soon as a card changes
 
 # Jev through Workers AI (typesafe/jev-1.14.0), no TypeSafe key needed.
 # Override the model with a JEV_AI_MODEL var.
@@ -26,10 +30,4 @@ binding = "AI"
 
 [vars]
 CODE_LANE_REPO = ""      # e.g. "svntii/some-repo" to open issues for code-lane cards
-INSTINCT_SEND = "0"      # Instinct reads the queue in Notion; "1" mails cards instead (needs the binding below)
-
-# Mail to Instinct. Verify the Instinct address in Cloudflare Email Routing
-# first, set INSTINCT_ADDRESS and MAIL_FROM as secrets, then uncomment.
-# Cloudflare only delivers to verified addresses, so no address goes here.
-# [[send_email]]
-# name = "INSTINCT_MAIL"
+INSTINCT_SEND = "1"      # mail goes out only once the GMAIL_* and INSTINCT_ADDRESS secrets exist; "0" turns it off
