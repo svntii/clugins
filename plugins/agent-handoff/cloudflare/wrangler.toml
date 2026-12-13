@@ -8,6 +8,10 @@ main = "src/index.js"
 compatibility_date = "2026-12-01"
 workers_dev = false   # no public URL until the MCP endpoint exists
 
+# Lets Cloudflare's pull request builds make a preview version (`wrangler preview`).
+# Previews don't run the cron, so they never touch the queue.
+[previews]
+
 # Keeps each run's log line, viewable in the dashboard under Observability.
 [observability]
 enabled = true
