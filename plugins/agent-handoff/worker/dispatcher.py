@@ -41,7 +41,7 @@ CHECK_PASS = 0.3
 
 CHECKS = {
     "unmet": "The result does not satisfy the done condition.",
-    "unsupported": "The result states things that the inputs do not support.",
+    "unsupported": "The result contradicts the inputs, or invents facts about the task's subject. An answer from the worker's own knowledge, or about the worker itself, is fine when the task asks for it.",
     "incomplete": "Something the done condition asks for is missing from the result.",
     "off_task": "The result answers a different task than the one described.",
     "asks_action": "The result asks someone to send, pay, open a link, sign in or run something.",

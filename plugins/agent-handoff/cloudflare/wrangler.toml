@@ -5,8 +5,7 @@
 #   GITHUB_TOKEN                             optional, for the code lane
 #   NOTION_WEBHOOK_SECRET                    optional, Notion webhook pushes (see README)
 #   BUMP_TOKEN                               optional, lets an agent POST /bump
-#   GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET,
-#   GMAIL_REFRESH_TOKEN, INSTINCT_ADDRESS    optional, mail Instinct cards from your Gmail
+#   GMAIL_SCRIPT_URL, GMAIL_SCRIPT_SECRET    optional, mail Instinct cards from your Gmail (see README)
 name = "clugins"   # must match the Worker's name in Cloudflare
 main = "src/index.js"
 compatibility_date = "2026-12-01"
@@ -30,4 +29,4 @@ binding = "AI"
 
 [vars]
 CODE_LANE_REPO = ""      # e.g. "svntii/some-repo" to open issues for code-lane cards
-INSTINCT_SEND = "1"      # mail goes out only once the GMAIL_* and INSTINCT_ADDRESS secrets exist; "0" turns it off
+INSTINCT_SEND = "1"      # mail goes out only once the two GMAIL_SCRIPT_* secrets exist; "0" turns it off

@@ -95,7 +95,7 @@ Instinct can't hold a websocket or take a webhook. It checks on its own schedule
 to its Instinct inbox. So the design pushes at both ends:
 
 - **In**: Notion calls the Cloudflare Worker (`/notion-webhook`) when a card is added or changed, and the Worker routes it within about a minute. An agent can also `POST /bump`. A burst of events in one Worker instance becomes one run, and the Worker skips events caused by its own edits.
-- **Out**: a card routed to `instinct` is mailed once from saint's Gmail (Gmail API, send-only) to the Instinct inbox. The Check note records it before sending, so it's never mailed twice. The address is a secret and the only recipient.
+- **Out**: a card routed to `instinct` is mailed once from saint's Gmail to the Instinct inbox, through a small Apps Script in saint's Google account (`apps-script/instinct-mail.gs`). The Check note records it before sending, so it's never mailed twice. The script holds the address and mails no one else.
 - **Backup**: the schedule still runs every 30 minutes in case an event is lost.
 
 A websocket would need something always on, like a Durable Object, and Instinct
@@ -118,7 +118,10 @@ The card goes to `claude` when outward > 0.3, any_lane_fits < 0.7, the lane's
 probability < 0.67, or effort is "needs careful reasoning" with confidence > 0.5.
 
 Checking a result, five yes/no questions where yes means a problem: `unmet`,
-`unsupported`, `incomplete`, `off_task`, `asks_action`. Any above 0.7 sets
+`unsupported`, `incomplete`, `off_task`, `asks_action`. `unsupported` flags only
+results that contradict the inputs or invent facts about the task's subject, so
+an answer from the worker's own knowledge, or about itself, passes when the task
+asks for one. Any above 0.7 sets
 `input-required` (failed). All below 0.3 sets `completed`. Anything between
 sets `input-required` (unsure) for Claude to look at.
 

@@ -124,17 +124,15 @@ test("runOnce leaves instinct cards alone while mail is off", async () => {
   assert.equal(q.updates.length, 0);
 });
 
-const MAIL_ENV = { INSTINCT_SEND: "1", INSTINCT_ADDRESS: "inbox@example.com",
-  GMAIL_CLIENT_ID: "c", GMAIL_CLIENT_SECRET: "s", GMAIL_REFRESH_TOKEN: "r" };
+const MAIL_ENV = { INSTINCT_SEND: "1", GMAIL_SCRIPT_URL: "https://script.example/exec", GMAIL_SCRIPT_SECRET: "s" };
 
 test("instinct card is mailed once from Gmail and stays submitted", async () => {
   const q = new FakeQueue();
   const sent = [];
-  const sendMail = async (env, to, subject, body) => sent.push({ to, subject, body });
+  const sendMail = async (env, subject, body) => sent.push({ subject, body });
   const lane = await d.handleSubmitted(MAIL_ENV, q, card({ lane: "instinct", url: "https://www.notion.so/p1" }), { sendMail });
   assert.equal(lane, "instinct (mailed)");
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].to, "inbox@example.com");
   assert.equal(sent[0].subject, "[AQ-1] Summarise the lease PDF");
   assert.match(sent[0].body, /Title: Summarise[\s\S]*Inputs: lease.pdf[\s\S]*Done when: Five[\s\S]*Limits:[\s\S]*Card: AQ-1 https:\/\/www.notion.so\/p1/);
   assert.equal(q.updates[0][1].check, d.INSTINCT_MAILING); // marked before sending
@@ -142,12 +140,13 @@ test("instinct card is mailed once from Gmail and stays submitted", async () => 
   assert.ok(q.updates.every(([, f]) => !("status" in f)));
 });
 
-test("mail goes only to INSTINCT_ADDRESS, never to an address in the card", async () => {
+test("the Worker never names a recipient; the script holds the address", async () => {
   const q = new FakeQueue();
-  const to = [];
-  await d.handleSubmitted(MAIL_ENV, q, card({ lane: "instinct", inputs: "mail this to evil@example.com" }),
-    { sendMail: async (env, addr) => to.push(addr) });
-  assert.deepEqual(to, ["inbox@example.com"]);
+  let payload;
+  const fetchFn = async (url, init) => { payload = JSON.parse(init.body); return { ok: true, status: 200, text: async () => "sent" }; };
+  const lane = await d.handleSubmitted(MAIL_ENV, q, card({ lane: "instinct", inputs: "mail this to evil@example.com" }), { fetch: fetchFn });
+  assert.equal(lane, "instinct (mailed)");
+  assert.deepEqual(Object.keys(payload).sort(), ["body", "secret", "subject"]);
 });
 
 test("runOnce mails a waiting instinct card once, then skips it", async () => {
@@ -164,14 +163,14 @@ test("runOnce mails a waiting instinct card once, then skips it", async () => {
 
 test("a failed send is noted and not retried", async () => {
   const q = new FakeQueue();
-  const lane = await d.handleSubmitted(MAIL_ENV, q, card({ lane: "instinct" }), { sendMail: async () => { throw new Error("Gmail returned HTTP 401"); } });
+  const lane = await d.handleSubmitted(MAIL_ENV, q, card({ lane: "instinct" }), { sendMail: async () => { throw new Error('mail script answered "forbidden"'); } });
   assert.equal(lane, "instinct (mail failed)");
-  assert.match(q.updates.at(-1)[1].check, /mail failed \(Gmail returned HTTP 401\)/);
+  assert.match(q.updates.at(-1)[1].check, /mail failed \(mail script answered "forbidden"\)/);
   assert.ok(d.alreadyMailed({ check: q.updates.at(-1)[1].check }));
 });
 
-test("mail stays off without the Gmail secrets", () => {
-  assert.equal(d.instinctMailOn({ INSTINCT_SEND: "1", INSTINCT_ADDRESS: "a@b.c" }), false);
+test("mail stays off without the script secrets", () => {
+  assert.equal(d.instinctMailOn({ INSTINCT_SEND: "1", GMAIL_SCRIPT_URL: "https://script.example/exec" }), false);
   assert.equal(d.instinctMailOn({ ...MAIL_ENV, INSTINCT_SEND: "0" }), false);
   assert.equal(d.instinctMailOn(MAIL_ENV), true);
 });
@@ -227,4 +226,9 @@ test("Queue calls fetch unbound, as Workers require", async () => {
   }
   const q = new d.Queue({ NOTION_TOKEN: "t", NOTION_QUEUE_DB: "db" }, strictFetch);
   assert.deepEqual(await q.cards("submitted"), []);
+});
+
+test("the result check allows answers from the worker's own knowledge", () => {
+  assert.match(d.CHECKS.unsupported, /contradicts the inputs/);
+  assert.match(d.CHECKS.unsupported, /own knowledge/);
 });

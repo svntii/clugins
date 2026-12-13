@@ -66,28 +66,27 @@ Without `BUMP_TOKEN`, `/bump` doesn't exist.
 
 ## Mail Instinct cards from your Gmail
 
-The Worker sends with the Gmail API, with permission only to send. It sends to
-one address, the `INSTINCT_ADDRESS` secret, never to an address in a card. Each
-card is mailed once; its Check note then says "instinct: mailed to Instinct".
-The address is a secret, not a variable, because this repo is public.
+A small Google Apps Script in your own Google account sends the mail from your
+Gmail. The Worker posts each card's subject and text to it with a secret. The
+script holds your Instinct address and mails only that address, so neither the
+Worker nor a card can choose who gets it. Each card is mailed once; its Check
+note then says "instinct: mailed to Instinct". No Google Cloud project, and
+nothing that expires.
 
-1. Go to console.cloud.google.com and make a project, for example "agent-queue".
-2. Under APIs & Services > Library, find **Gmail API** and click **Enable**.
-3. Open **Google Auth Platform** (the OAuth consent screen). Pick **External**, give the app a name and use your own email for the contacts.
-4. Under **Data access**, add the scope `https://www.googleapis.com/auth/gmail.send`. Add nothing else.
-5. Under **Audience**, click **Publish app** so it shows **In production**. In Testing mode Google ends the refresh token after 7 days and mail stops. A personal Gmail can't pick Internal. Google won't review an app only you use; when you sign in it says "Google hasn't verified this app", and you continue under **Advanced**.
-6. Under **Clients**, click **Create client**, pick **Desktop app** and keep the client ID and client secret.
-7. On your computer, from a clone of this repo, run once:
-   ```
-   cd plugins/agent-handoff/cloudflare
-   GMAIL_CLIENT_ID=... GMAIL_CLIENT_SECRET=... node scripts/gmail-refresh-token.mjs
-   ```
-   Open the link it prints, sign in with the Gmail account that should send, and allow sending. It prints the refresh token.
-8. In the Worker, open Settings > Variables and Secrets and add these as **Secret**: `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` and `INSTINCT_ADDRESS` (your Instinct inbox). Paste them only there, not in a chat.
+1. Go to script.google.com, signed in with the Gmail account that should send, and click **New project**. Name it, for example "Agent Queue mail".
+2. Replace the editor's contents with `../apps-script/instinct-mail.gs` from this repo, and save.
+3. Open **Project Settings** (the gear), scroll to **Script properties** and add two:
+   - `SECRET`: a long random string (for example from `openssl rand -hex 32`).
+   - `INSTINCT_ADDRESS`: your Instinct inbox.
+4. Click **Deploy > New deployment**, pick the type **Web app**, set **Execute as** to **Me** and **Who has access** to **Anyone**, and click **Deploy**. Google asks you to allow the script to send mail as you; allow it. If it says "Google hasn't verified this app", that's because the script is yours; continue under **Advanced**.
+5. Copy the **Web app URL** (it ends in `/exec`).
+6. In the Worker, open Settings > Variables and Secrets and add these as **Secret**: `GMAIL_SCRIPT_URL` (the web app URL) and `GMAIL_SCRIPT_SECRET` (the same string as `SECRET`). Paste them only there, not in a chat.
 
-`INSTINCT_SEND = "1"` in `wrangler.toml` means mail starts as soon as those
-four secrets exist. Set it to `"0"` to stop mail and keep the secrets.
-To revoke access later, remove the app at myaccount.google.com/permissions.
+"Anyone" means anyone with the link can call the script, but it answers
+"forbidden" without the secret and never mails anyone but your Instinct address.
+`INSTINCT_SEND = "1"` in `wrangler.toml` means mail starts as soon as the two
+secrets exist. Set it to `"0"` to stop. If you change the script later, deploy a
+new version under **Manage deployments** so the URL stays the same.
 
 ## Optional
 
