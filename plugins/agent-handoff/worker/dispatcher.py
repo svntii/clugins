@@ -58,6 +58,20 @@ def card_state(card, with_result=False):
     return "\n".join(parts)
 
 
+def needs_careful(effort):
+    """Score answers are a probability-weighted level (0 to 2), not a label."""
+    p2 = (effort.get("probabilities") or {}).get("2")
+    if p2 is not None:
+        return float(p2) > 0.5
+    score = effort.get("score")
+    if score == "needs careful reasoning":
+        return True
+    try:
+        return float(score) >= 1.5
+    except (TypeError, ValueError):
+        return False
+
+
 def route(card, ask=None):
     """Return (lane, check_line). Falls back to claude whenever Jev can't answer."""
     ask = ask or jev.ask
@@ -78,7 +92,7 @@ def route(card, ask=None):
     fits = jev.noul_value(a["any_lane_fits"])
     outward = jev.noul_value(a["outward"])
     eff = a["effort"]
-    hard = str(eff.get("score")) in ("2", "needs careful reasoning") and float(eff.get("confidence", 0)) > 0.5
+    hard = needs_careful(eff)
     line = f"route: jev={lane} p={p:.2f} fits={fits:.2f} outward={outward:.2f} effort={eff.get('score')}"
     if outward > OUTWARD_MAX or fits < FITS_MIN or p < LANE_P_MIN or hard or lane not in LANES:
         return "claude", line + " -> claude"

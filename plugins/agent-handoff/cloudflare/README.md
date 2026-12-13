@@ -14,7 +14,7 @@ A burst of changes becomes one run. The Worker ignores the changes it makes itse
 What changes in the cloud:
 
 - **local lane**: a Worker can't reach your computer, so local cards go to the claude lane with a note.
-- **Jev**: uses the Workers AI binding first (`typesafe/jev-1.14.0`, change it with a `JEV_AI_MODEL` var), so no TypeSafe key is needed. Cloudflare bills it at $0.042 per million input tokens, output free. A `TYPESAFE_API_KEY` secret, if set, is the backup when Workers AI fails.
+- **Router and checker**: uses Cloudflare's Clef model on Workers AI (`@cf/cloudflare/clef`), which takes the same questions as TypeSafe's Jev and needs no key. It costs about 7 of the free plan's 10,000 daily Workers AI units per call, so roughly 1,400 calls a day are free. A `TYPESAFE_API_KEY` secret, if set, calls Jev directly when Workers AI fails. Each fallback is logged in Observability as `workers_ai_failed`.
 - **instinct lane**: Instinct claims its cards in Notion (see "Instinct as a worker" in `../docs/agent-handoff.md`). The Worker routes cards to it and leaves them `submitted`. Once the Gmail secrets below are set, it also mails each new Instinct card from your Gmail to your Instinct inbox, once, so Instinct picks it up without waiting for its own schedule.
 - **code lane**: opens a GitHub issue if you set `CODE_LANE_REPO` and a `GITHUB_TOKEN` secret.
 
@@ -99,6 +99,8 @@ same; Google asks you to allow it again when the permission changes.
 ## Optional
 
 - `TYPESAFE_API_KEY` (secret): backup for when Workers AI fails.
+- `AI_MODEL` (Text variable): `@cf/cloudflare/clef-flash` is faster and uses about a sixth of the allowance, with somewhat rougher answers.
+- Jev on Workers AI: `typesafe/jev-1.14.0` is a third-party model, so Cloudflare runs it only through an AI Gateway paid from prepaid credits. Without them every call fails with a payment error. To use it, create a gateway under AI > AI Gateway, add credits under its billing, then set the Text variables `AI_MODEL` to `typesafe/jev-1.14.0` and `AI_GATEWAY_ID` to the gateway's name.
 - Code lane: add a **Text** variable `CODE_LANE_REPO` (owner/repo) in the dashboard and add a `GITHUB_TOKEN` secret that can only open issues in that repo.
 
 ## With the CLI instead
@@ -115,4 +117,4 @@ From any clone: `npx wrangler login`, then `npx wrangler secret put NOTION_TOKEN
 100,000 requests a day and 10 ms of CPU per run; waiting on Notion, Jev or Gmail
 doesn't count as CPU. Each run handles at most 10 cards per status to stay under
 50 subrequests. The backup schedule is 48 runs a day, and each webhook or bump
-adds one, well inside the free plan. Jev on Workers AI is billed per token as above.
+adds one, well inside the free plan. Clef calls come out of the free daily Workers AI allowance.

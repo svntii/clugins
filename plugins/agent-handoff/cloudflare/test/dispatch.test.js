@@ -61,12 +61,14 @@ test("check passes, fails and is unsure", async () => {
   assert.match((await d.check(KEY, card({ result: "x" }), async () => checkAnswers({ unmet: 0.5 })))[1], /unsure/);
 });
 
-test("Workers AI is tried first, with Jev 1.14 by default", async () => {
-  let called;
+test("Workers AI is tried first, with Clef by default", async () => {
+  let called, body;
   let fetched = false;
-  const env = { TYPESAFE_API_KEY: "k", AI: { run: async (model) => { called = model; return { answers: checkAnswers() }; } } };
+  const env = { TYPESAFE_API_KEY: "k", AI: { run: async (model, b, opts) => { called = model; body = b; assert.equal(opts, undefined); return { answers: checkAnswers() }; } } };
   const [status] = await d.check(env, card({ result: "x" }), (e, s, q) => d.askJev(e, s, q, async () => { fetched = true; }));
-  assert.equal(called, "typesafe/jev-1.14.0");
+  assert.equal(called, "@cf/cloudflare/clef");
+  assert.equal(body.model, "clef");
+  assert.ok(body.state && body.questions);
   assert.equal(fetched, false);
   assert.equal(status, "completed");
 });
@@ -80,16 +82,44 @@ test("TypeSafe key is the backup when Workers AI fails", async () => {
   assert.ok(answers.unmet);
 });
 
+test("both failing names both errors", async () => {
+  const env = { TYPESAFE_API_KEY: "k", AI: { run: async () => { throw new Error("payment defaulted"); } } };
+  const fetchFn = async () => ({ ok: false, status: 402 });
+  await assert.rejects(d.askJev(env, "s", {}, fetchFn), /TypeSafe returned HTTP 402; Workers AI: payment defaulted/);
+});
+
 test("Workers AI failure with no key is reported", async () => {
   const env = { AI: { run: async () => { throw new Error("ai down"); } } };
   await assert.rejects(d.askJev(env, "s", {}), /ai down/);
 });
 
-test("JEV_AI_MODEL overrides the model", async () => {
+test("AI_MODEL picks Clef-flash with its selector", async () => {
+  const [model, body, opts] = d.aiCall({ AI_MODEL: "@cf/cloudflare/clef-flash" }, "s", {});
+  assert.equal(model, "@cf/cloudflare/clef-flash");
+  assert.equal(body.model, "clef-flash");
+  assert.equal(opts, undefined);
+});
+
+test("third-party Jev goes through the gateway when one is set", async () => {
+  const [model, body, opts] = d.aiCall({ AI_MODEL: "typesafe/jev-1.14.0", AI_GATEWAY_ID: "g1" }, "s", { q: 1 });
+  assert.equal(model, "typesafe/jev-1.14.0");
+  assert.equal(body.model, undefined);
+  assert.deepEqual(opts, { gateway: { id: "g1" } });
+});
+
+test("old JEV_AI_MODEL var still works", async () => {
   let called;
   const env = { JEV_AI_MODEL: "typesafe/jev", AI: { run: async (m) => { called = m; return { answers: {} }; } } };
   await d.askJev(env, "s", {});
   assert.equal(called, "typesafe/jev");
+});
+
+test("effort reads the weighted score", () => {
+  assert.equal(d.needsCareful({ score: 0.95, probabilities: { 0: 0.16, 1: 0.73, 2: 0.11 } }), false);
+  assert.equal(d.needsCareful({ score: 1.8, probabilities: { 0: 0.05, 1: 0.15, 2: 0.8 } }), true);
+  assert.equal(d.needsCareful({ score: 1.7 }), true);
+  assert.equal(d.needsCareful({ score: "2", confidence: 0.9 }), true);
+  assert.equal(d.needsCareful({ score: "0" }), false);
 });
 
 test("local lane falls back to claude in the cloud", async () => {
