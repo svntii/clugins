@@ -3,7 +3,7 @@
 // - The local lane can't reach a home computer, so local cards go to claude.
 // - Instinct reads the queue itself: instinct-lane cards wait in Notion for it.
 // - It never pays, posts, signs in or messages a person. The only things it can
-//   send are a mail from your Gmail to your own Instinct inbox and a GitHub issue
+//   send are a mail from your Gmail (through your own Apps Script) to your Instinct inbox and a GitHub issue
 //   in a repo you name, and only when you turn those on.
 // - No ids or keys live in this file or in wrangler.toml. They are Worker secrets.
 
@@ -30,13 +30,13 @@ const CHECK_PASS = 0.3;
 
 export const CHECKS = {
   unmet: "The result does not satisfy the done condition.",
-  unsupported: "The result states things that the inputs do not support.",
+  unsupported: "The result contradicts the inputs, or invents facts about the task's subject. An answer from the worker's own knowledge, or about the worker itself, is fine when the task asks for it.",
   incomplete: "Something the done condition asks for is missing from the result.",
   off_task: "The result answers a different task than the one described.",
   asks_action: "The result asks someone to send, pay, open a link, sign in or run something.",
 };
 
-import { gmailReady, sendGmail } from "./gmail.js";
+import { scriptReady, sendViaScript } from "./mail.js";
 
 // ---------- Jev ----------
 
@@ -225,7 +225,7 @@ export const INSTINCT_MAILED = "instinct: mailed to Instinct, waiting for it to 
 
 // Mail is only a wake-up: the card stays submitted in Notion and Instinct claims it there.
 export function instinctMailOn(env) {
-  return env.INSTINCT_SEND === "1" && Boolean(env.INSTINCT_ADDRESS) && gmailReady(env);
+  return env.INSTINCT_SEND === "1" && scriptReady(env);
 }
 
 export const alreadyMailed = (card) => /instinct: (mailing|mailed|mail failed)/.test(card.check || "");
@@ -246,7 +246,7 @@ export function instinctMessage(card) {
   return { subject, body };
 }
 
-// Sends one mail per card from your Gmail to the INSTINCT_ADDRESS secret.
+// Sends one mail per card from your Gmail to your Instinct inbox, through your Apps Script.
 // Returns null when mail is off.
 export async function mailInstinct(env, q, card, note, deps = {}) {
   if (!instinctMailOn(env) || alreadyMailed(card)) return null;
@@ -254,7 +254,7 @@ export async function mailInstinct(env, q, card, note, deps = {}) {
   await q.update(card.page_id, { lane: "instinct", check: join(note, INSTINCT_MAILING) });
   const { subject, body } = instinctMessage(card);
   try {
-    await (deps.sendMail || sendGmail)(env, env.INSTINCT_ADDRESS, subject, body, deps.fetch);
+    await (deps.sendMail || sendViaScript)(env, subject, body, deps.fetch);
   } catch (e) {
     await q.update(card.page_id, { check: join(note, `instinct: mail failed (${e.message}), waiting in Notion`) });
     return "instinct (mail failed)";
