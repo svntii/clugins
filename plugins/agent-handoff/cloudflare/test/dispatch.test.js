@@ -61,12 +61,35 @@ test("check passes, fails and is unsure", async () => {
   assert.match((await d.check(KEY, card({ result: "x" }), async () => checkAnswers({ unmet: 0.5 })))[1], /unsure/);
 });
 
-test("Workers AI binding is used when there is no key", async () => {
+test("Workers AI is tried first, with Jev 1.14 by default", async () => {
   let called;
-  const env = { AI: { run: async (model, input) => { called = model; return { answers: checkAnswers() }; } } };
-  const [status] = await d.check(env, card({ result: "x" }));
-  assert.equal(called, "typesafe/jev");
+  let fetched = false;
+  const env = { TYPESAFE_API_KEY: "k", AI: { run: async (model) => { called = model; return { answers: checkAnswers() }; } } };
+  const [status] = await d.check(env, card({ result: "x" }), (e, s, q) => d.askJev(e, s, q, async () => { fetched = true; }));
+  assert.equal(called, "typesafe/jev-1.14.0");
+  assert.equal(fetched, false);
   assert.equal(status, "completed");
+});
+
+test("TypeSafe key is the backup when Workers AI fails", async () => {
+  let fetched;
+  const env = { TYPESAFE_API_KEY: "k", AI: { run: async () => { throw new Error("ai down"); } } };
+  const fetchFn = async (url, init) => { fetched = url; return { ok: true, status: 200, json: async () => ({ answers: checkAnswers() }) }; };
+  const answers = await d.askJev(env, "s", {}, fetchFn);
+  assert.equal(fetched, "https://api.typesafe.ai/v1/systemone");
+  assert.ok(answers.unmet);
+});
+
+test("Workers AI failure with no key is reported", async () => {
+  const env = { AI: { run: async () => { throw new Error("ai down"); } } };
+  await assert.rejects(d.askJev(env, "s", {}), /ai down/);
+});
+
+test("JEV_AI_MODEL overrides the model", async () => {
+  let called;
+  const env = { JEV_AI_MODEL: "typesafe/jev", AI: { run: async (m) => { called = m; return { answers: {} }; } } };
+  await d.askJev(env, "s", {});
+  assert.equal(called, "typesafe/jev");
 });
 
 test("local lane falls back to claude in the cloud", async () => {

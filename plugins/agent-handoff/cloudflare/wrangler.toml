@@ -1,7 +1,7 @@
 # Agent Queue dispatcher on Cloudflare Workers (free plan).
 # Secrets are set with `npx wrangler secret put NAME`, never in this file:
 #   NOTION_TOKEN, NOTION_QUEUE_DB            required
-#   TYPESAFE_API_KEY                         optional, else the Workers AI binding is used
+#   TYPESAFE_API_KEY                         optional backup if Workers AI fails
 #   GITHUB_TOKEN                             optional, for the code lane
 name = "clugins"   # must match the Worker's name in Cloudflare
 main = "src/index.js"
@@ -19,7 +19,8 @@ enabled = true
 [triggers]
 crons = ["*/5 * * * *"]   # every 5 minutes
 
-# Jev through Workers AI, no TypeSafe key needed.
+# Jev through Workers AI (typesafe/jev-1.14.0), no TypeSafe key needed.
+# Override the model with a JEV_AI_MODEL var.
 [ai]
 binding = "AI"
 
