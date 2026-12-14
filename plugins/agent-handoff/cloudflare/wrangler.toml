@@ -1,7 +1,7 @@
 # Agent Queue dispatcher on Cloudflare Workers (free plan).
 # Secrets are set with `npx wrangler secret put NAME`, never in this file:
 #   NOTION_TOKEN, NOTION_QUEUE_DB            required
-#   TYPESAFE_API_KEY                         optional backup if Workers AI fails
+#   TYPESAFE_API_KEY                         optional backup if Workers AI fails (calls Jev directly)
 #   GITHUB_TOKEN                             optional, for the code lane
 #   NOTION_WEBHOOK_SECRET                    optional, Notion webhook pushes (see README)
 #   BUMP_TOKEN                               optional, lets an agent POST /bump
@@ -28,8 +28,10 @@ enabled = true
 [triggers]
 crons = ["*/30 * * * *"]   # backup; the Notion webhook runs it as soon as a card changes
 
-# Jev through Workers AI (typesafe/jev-1.14.0), no TypeSafe key needed.
-# Override the model with a JEV_AI_MODEL var.
+# Decisions through Workers AI: Cloudflare's Clef (@cf/cloudflare/clef), which
+# answers the same questions as Jev and fits the free daily allowance. Change it
+# with an AI_MODEL dashboard variable. typesafe/jev-* also needs AI_GATEWAY_ID
+# and prepaid AI Gateway credits (see README).
 [ai]
 binding = "AI"
 

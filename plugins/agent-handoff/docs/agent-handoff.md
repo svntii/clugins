@@ -103,10 +103,13 @@ couldn't connect to it anyway, so webhooks and mail cost nothing extra.
 
 ## Router and checker (Jev)
 
-The dispatcher (`cloudflare/` or `worker/`) uses Jev (TypeSafe) because it costs $0.042 per
-million input tokens with free output, far less than a Claude turn. The Cloudflare
-Worker calls it through Workers AI (`typesafe/jev-1.14.0`, no key) and falls back to
-TypeSafe's API with `TYPESAFE_API_KEY`. The Python worker calls TypeSafe's API.
+The dispatcher (`cloudflare/` or `worker/`) uses a decision model: it answers typed
+yes/no, choice and score questions with probabilities, for far less than a Claude
+turn. The Cloudflare Worker uses Cloudflare's Clef (`@cf/cloudflare/clef`), which
+follows TypeSafe's System One API and runs on the free daily Workers AI allowance.
+It falls back to TypeSafe's Jev API with `TYPESAFE_API_KEY`. The Python worker calls
+TypeSafe's API. Jev itself on Workers AI is a third-party model and needs an AI
+Gateway with prepaid credits (see `cloudflare/README.md`).
 
 Routing an `auto` card, four questions in one call:
 
@@ -115,7 +118,7 @@ Routing an `auto` card, four questions in one call:
 - `effort`: trivial, routine, needs careful reasoning.
 
 The card goes to `claude` when outward > 0.3, any_lane_fits < 0.7, the lane's
-probability < 0.67, or effort is "needs careful reasoning" with confidence > 0.5.
+probability < 0.67, or "needs careful reasoning" is more likely than not (the score comes back as a weighted level from 0 to 2).
 
 Checking a result, five yes/no questions where yes means a problem: `unmet`,
 `unsupported`, `incomplete`, `off_task`, `asks_action`. `unsupported` flags only

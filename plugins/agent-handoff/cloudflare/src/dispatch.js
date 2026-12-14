@@ -44,20 +44,42 @@ export function jevReady(env) {
   return Boolean(env.AI || env.TYPESAFE_API_KEY);
 }
 
-export const JEV_AI_MODEL = "typesafe/jev-1.14.0";
+// Cloudflare's own decision model, Clef, follows the same System One API as Jev
+// and runs on the free plan's daily Workers AI allowance (about 1,400 calls a
+// day). typesafe/jev-* on Workers AI is a third-party model: it needs an AI
+// Gateway with prepaid Unified Billing credits, and without them every call
+// fails with a payment error. Set AI_MODEL to "typesafe/jev-1.14.0" and
+// AI_GATEWAY_ID to your gateway only once that gateway has credits.
+export const DEFAULT_AI_MODEL = "@cf/cloudflare/clef";
 
-// Workers AI first (billed to Cloudflare at $0.042 per million input tokens,
-// output free, no key), TypeSafe's own API as the backup if the binding is
-// missing or fails.
+export function aiModel(env) {
+  return env.AI_MODEL || env.JEV_AI_MODEL || DEFAULT_AI_MODEL;
+}
+
+// Arguments for env.AI.run: Clef needs a `model` selector in the body, and
+// third-party models need a gateway.
+export function aiCall(env, state, questions) {
+  const model = aiModel(env);
+  const body = { state, questions };
+  const clef = model.match(/^@cf\/cloudflare\/(clef[\w-]*)$/);
+  if (clef) body.model = clef[1];
+  const args = [model, body];
+  if (!model.startsWith("@cf/") && env.AI_GATEWAY_ID) args.push({ gateway: { id: env.AI_GATEWAY_ID } });
+  return args;
+}
+
+// Workers AI first, TypeSafe's own API as the backup if the binding is missing
+// or fails. Each fallback is logged so it shows in Observability.
 export async function askJev(env, state, questions, fetchFn = fetch) {
   let aiError;
   if (env.AI) {
     try {
-      const out = await env.AI.run(env.JEV_AI_MODEL || JEV_AI_MODEL, { state, questions });
+      const out = await env.AI.run(...aiCall(env, state, questions));
       if (out && out.answers) return out.answers;
       throw new Error("Workers AI returned no answers");
     } catch (e) {
       aiError = e;
+      console.warn(JSON.stringify({ workers_ai_failed: aiModel(env), error: String(e && e.message || e).slice(0, 300) }));
     }
   }
   if (env.TYPESAFE_API_KEY) {
@@ -72,7 +94,11 @@ export async function askJev(env, state, questions, fetchFn = fetch) {
         await new Promise((r) => setTimeout(r, delay));
         continue;
       }
-      if (!res.ok) throw new Error(`Jev returned HTTP ${res.status}`);
+      if (!res.ok) {
+        const why = `TypeSafe returned HTTP ${res.status}`;
+        throw new Error(aiError ? `${why}; Workers AI: ${aiError.message}` : why);
+      }
+      if (aiError) console.log(JSON.stringify({ answered_by: "typesafe" }));
       return (await res.json()).answers;
     }
   }
@@ -93,6 +119,16 @@ export function cardState(card, withResult = false) {
   return parts.join("\n");
 }
 
+// Score answers come back as a probability-weighted level (0 to 2), not a
+// label, so "needs careful reasoning" means level 2 is more likely than not.
+export function needsCareful(effort) {
+  const p2 = effort && effort.probabilities && effort.probabilities["2"];
+  if (p2 !== undefined) return Number(p2) > 0.5;
+  const sc = effort && effort.score;
+  if (sc === "needs careful reasoning") return true;
+  return Number(sc) >= 1.5;
+}
+
 export async function route(env, card, ask = askJev) {
   if (!jevReady(env)) return ["claude", "route: Jev not set up, sent to claude"];
   let a;
@@ -110,8 +146,8 @@ export async function route(env, card, ask = askJev) {
   const p = Number(a.lane.probabilities[lane]);
   const fits = nv(a.any_lane_fits);
   const outward = nv(a.outward);
-  const hard = ["2", "needs careful reasoning"].includes(String(a.effort.score)) && Number(a.effort.confidence) > 0.5;
-  const line = `route: jev=${lane} p=${p.toFixed(2)} fits=${fits.toFixed(2)} outward=${outward.toFixed(2)} effort=${a.effort.score}`;
+  const hard = needsCareful(a.effort);
+  const line = `route: jev=${lane} p=${p.toFixed(2)} fits=${fits.toFixed(2)} outward=${outward.toFixed(2)} effort=${Number(a.effort.score).toFixed(2)}`;
   if (outward > OUTWARD_MAX || fits < FITS_MIN || p < LANE_P_MIN || hard || !(lane in LANES)) {
     return ["claude", `${line} -> claude`];
   }
