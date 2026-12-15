@@ -87,7 +87,7 @@ class Queue:
         return [card_from_page(p) for p in data.get("results", [])]
 
     def update(self, page_id, **fields):
-        """fields: lane, status, handled_by, result, result_link, check."""
+        """fields: lane, status, handled_by, result, result_link, check, limits."""
         props = {}
         if "lane" in fields:
             props["Lane"] = select(fields["lane"])
@@ -101,4 +101,6 @@ class Queue:
             props["Result link"] = {"url": fields["result_link"] or None}
         if "check" in fields:
             props["Check"] = text(fields["check"])
+        if "limits" in fields:
+            props["Limits"] = text(fields["limits"])
         return self._call("PATCH", f"/pages/{page_id}", {"properties": props})

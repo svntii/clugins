@@ -15,6 +15,7 @@ The rules live in `../../docs/agent-handoff.md`. Read it before your first hando
    - Lane: `auto` unless you are sure (`local`, `instinct`, `code`).
    - Status: `submitted`. Created by: `claude`.
    - Inputs: everything the worker needs. Done when: one checkable sentence. Limits: anything beyond the defaults.
+   - For Instinct: one specific result, with every fact in the card. Instinct works only from Notion, so never point it at a mail, message or link, and never ask it about its own setup.
 3. Tell the user in one line that it is queued, with its AQ id.
 
 ## Read results

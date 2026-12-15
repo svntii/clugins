@@ -5,14 +5,12 @@
 #   GITHUB_TOKEN                             optional, for the code lane
 #   NOTION_WEBHOOK_SECRET                    optional, Notion webhook pushes (see README)
 #   BUMP_TOKEN                               optional, lets an agent POST /bump
-#   GMAIL_SCRIPT_URL, GMAIL_SCRIPT_SECRET    optional, mail Instinct cards from your Gmail (see README)
 name = "clugins"   # must match the Worker's name in Cloudflare
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 # Plain-text variables live in the dashboard (Settings > Variables and Secrets),
 # not here, and keep_vars stops each deploy from wiping them. Don't add a [vars]
 # block: a value set here would override the dashboard on every deploy.
-#   INSTINCT_SEND   "1" mails each Instinct card through the Apps Script; unset or "0" is off
 #   CODE_LANE_REPO  e.g. "svntii/some-repo" to open issues for code-lane cards
 keep_vars = true
 workers_dev = true    # public URL for the Notion webhook and /bump, both need a secret
