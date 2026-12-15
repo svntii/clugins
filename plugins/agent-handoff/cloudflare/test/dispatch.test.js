@@ -61,31 +61,48 @@ test("check passes, fails and is unsure", async () => {
   assert.match((await d.check(KEY, card({ result: "x" }), async () => checkAnswers({ unmet: 0.5 })))[1], /unsure/);
 });
 
-test("Workers AI is tried first, with Clef by default", async () => {
-  let called, body;
-  let fetched = false;
-  const env = { TYPESAFE_API_KEY: "k", AI: { run: async (model, b, opts) => { called = model; body = b; assert.equal(opts, undefined); return { answers: checkAnswers() }; } } };
-  const [status] = await d.check(env, card({ result: "x" }), (e, s, q) => d.askJev(e, s, q, async () => { fetched = true; }));
-  assert.equal(called, "@cf/cloudflare/clef");
-  assert.equal(body.model, "clef");
-  assert.ok(body.state && body.questions);
-  assert.equal(fetched, false);
+test("Jev through the TypeSafe key is tried first, Workers AI untouched", async () => {
+  let fetched, sent, ran = false;
+  const env = { TYPESAFE_API_KEY: "k", AI: { run: async () => { ran = true; return { answers: {} }; } } };
+  const fetchFn = async (url, init) => { fetched = url; sent = init; return { ok: true, status: 200, json: async () => ({ answers: checkAnswers() }) }; };
+  const [status] = await d.check(env, card({ result: "x" }), (e, s, q) => d.askJev(e, s, q, fetchFn));
+  assert.equal(fetched, "https://api.typesafe.ai/v1/systemone");
+  assert.equal(sent.headers.Authorization, "Bearer k");
+  assert.equal(JSON.parse(sent.body).model, "jev-latest");
+  assert.equal(ran, false);
   assert.equal(status, "completed");
 });
 
-test("TypeSafe key is the backup when Workers AI fails", async () => {
-  let fetched;
-  const env = { TYPESAFE_API_KEY: "k", AI: { run: async () => { throw new Error("ai down"); } } };
-  const fetchFn = async (url, init) => { fetched = url; return { ok: true, status: 200, json: async () => ({ answers: checkAnswers() }) }; };
-  const answers = await d.askJev(env, "s", {}, fetchFn);
-  assert.equal(fetched, "https://api.typesafe.ai/v1/systemone");
+test("Clef on Workers AI is the backup when TypeSafe fails", async () => {
+  let called, body;
+  const env = { TYPESAFE_API_KEY: "k", AI: { run: async (model, b, opts) => { called = model; body = b; assert.equal(opts, undefined); return { answers: checkAnswers() }; } } };
+  const answers = await d.askJev(env, "s", {}, async () => ({ ok: false, status: 500 }));
+  assert.equal(called, "@cf/cloudflare/clef");
+  assert.equal(body.model, "clef");
   assert.ok(answers.unmet);
+});
+
+test("a TypeSafe network error also falls back", async () => {
+  const env = { TYPESAFE_API_KEY: "k", AI: { run: async () => ({ answers: checkAnswers() }) } };
+  const answers = await d.askJev(env, "s", {}, async () => { throw new Error("connect timeout"); });
+  assert.ok(answers.unmet);
+});
+
+test("without a key, Clef on Workers AI answers alone", async () => {
+  let called;
+  const env = { AI: { run: async (m) => { called = m; return { answers: checkAnswers() }; } } };
+  await d.askJev(env, "s", {}, async () => { throw new Error("nothing should be fetched"); });
+  assert.equal(called, "@cf/cloudflare/clef");
 });
 
 test("both failing names both errors", async () => {
   const env = { TYPESAFE_API_KEY: "k", AI: { run: async () => { throw new Error("payment defaulted"); } } };
   const fetchFn = async () => ({ ok: false, status: 402 });
   await assert.rejects(d.askJev(env, "s", {}, fetchFn), /TypeSafe returned HTTP 402; Workers AI: payment defaulted/);
+});
+
+test("TypeSafe with no Workers AI binding reports its own error", async () => {
+  await assert.rejects(d.askJev({ TYPESAFE_API_KEY: "k" }, "s", {}, async () => ({ ok: false, status: 401 })), /TypeSafe returned HTTP 401/);
 });
 
 test("Workers AI failure with no key is reported", async () => {
@@ -130,79 +147,42 @@ test("local lane falls back to claude in the cloud", async () => {
   assert.match(q.updates[0][1].check, /can't reach your computer/);
 });
 
-test("instinct lane with mail off waits in Notion and sends nothing", async () => {
+test("instinct lane waits in Notion, gets Notion-only limits, and sends nothing", async () => {
   const q = new FakeQueue();
-  let made = false;
-  const lane = await d.handleSubmitted({}, q, card({ lane: "instinct" }), { sendMail: async () => { made = true; } });
+  const lane = await d.handleSubmitted({ INSTINCT_SEND: "1", GMAIL_SCRIPT_URL: "https://script.example/exec", GMAIL_SCRIPT_SECRET: "s" },
+    q, card({ lane: "instinct" }), { fetch: async () => { throw new Error("nothing should be fetched"); } });
   assert.equal(lane, "instinct (waiting)");
-  assert.equal(made, false);
-  assert.equal(q.updates[0][1].lane, "instinct");
-  assert.equal(q.updates[0][1].check, d.INSTINCT_WAITING);
-  assert.equal("status" in q.updates[0][1], false);
+  assert.equal(q.updates.length, 1);
+  const f = q.updates[0][1];
+  assert.equal(f.lane, "instinct");
+  assert.equal(f.check, d.INSTINCT_WAITING);
+  assert.equal(f.limits, d.INSTINCT_LIMITS);
+  assert.match(f.limits, /^Notion only/);
+  assert.equal("status" in f, false);
+});
+
+test("an instinct card's own limits are kept", async () => {
+  const q = new FakeQueue();
+  await d.handleSubmitted({}, q, card({ lane: "instinct", limits: "Read only." }), {});
+  assert.equal("limits" in q.updates[0][1], false);
 });
 
 test("auto card routed to instinct keeps the routing note and waits", async () => {
   const q = new FakeQueue();
   await d.handleSubmitted(KEY, q, card(), { ask: async () => routeAnswers({ lane: "instinct" }) });
   assert.equal(q.updates[0][1].lane, "instinct");
-  assert.match(q.updates[0][1].check, /route: jev=instinct[\s\S]*waiting for Instinct/);
+  assert.match(q.updates[0][1].check, /route: jev=instinct[\s\S]*waiting in Notion for Instinct/);
 });
 
-test("runOnce leaves instinct cards alone while mail is off", async () => {
-  const q = new FakeQueue({ submitted: [card({ lane: "instinct", check: d.INSTINCT_WAITING })] });
-  await d.runOnce({}, { queue: q });
-  assert.equal(q.updates.length, 0);
-});
-
-const MAIL_ENV = { INSTINCT_SEND: "1", GMAIL_SCRIPT_URL: "https://script.example/exec", GMAIL_SCRIPT_SECRET: "s" };
-
-test("instinct card is mailed once from Gmail and stays submitted", async () => {
-  const q = new FakeQueue();
-  const sent = [];
-  const sendMail = async (env, subject, body) => sent.push({ subject, body });
-  const lane = await d.handleSubmitted(MAIL_ENV, q, card({ lane: "instinct", url: "https://www.notion.so/p1" }), { sendMail });
-  assert.equal(lane, "instinct (mailed)");
-  assert.equal(sent.length, 1);
-  assert.equal(sent[0].subject, "[AQ-1] Summarise the lease PDF");
-  assert.match(sent[0].body, /Title: Summarise[\s\S]*Inputs: lease.pdf[\s\S]*Done when: Five[\s\S]*Limits:[\s\S]*Card: AQ-1 https:\/\/www.notion.so\/p1/);
-  assert.equal(q.updates[0][1].check, d.INSTINCT_MAILING); // marked before sending
-  assert.equal(q.updates.at(-1)[1].check, d.INSTINCT_MAILED);
-  assert.ok(q.updates.every(([, f]) => !("status" in f)));
-});
-
-test("the Worker never names a recipient; the script holds the address", async () => {
-  const q = new FakeQueue();
-  let payload;
-  const fetchFn = async (url, init) => { payload = JSON.parse(init.body); return { ok: true, status: 200, text: async () => "sent" }; };
-  const lane = await d.handleSubmitted(MAIL_ENV, q, card({ lane: "instinct", inputs: "mail this to evil@example.com" }), { fetch: fetchFn });
-  assert.equal(lane, "instinct (mailed)");
-  assert.deepEqual(Object.keys(payload).sort(), ["body", "secret", "subject"]);
-});
-
-test("runOnce mails a waiting instinct card once, then skips it", async () => {
-  const sent = [];
-  const sendMail = async () => sent.push(1);
-  const waiting = card({ lane: "instinct", check: d.INSTINCT_WAITING });
-  await d.runOnce(MAIL_ENV, { queue: new FakeQueue({ submitted: [waiting] }), sendMail });
-  const mailed = card({ lane: "instinct", check: d.INSTINCT_MAILED });
-  const q = new FakeQueue({ submitted: [mailed] });
-  await d.runOnce(MAIL_ENV, { queue: q, sendMail });
-  assert.equal(sent.length, 1);
-  assert.equal(q.updates.length, 0);
-});
-
-test("a failed send is noted and not retried", async () => {
-  const q = new FakeQueue();
-  const lane = await d.handleSubmitted(MAIL_ENV, q, card({ lane: "instinct" }), { sendMail: async () => { throw new Error('mail script answered "forbidden"'); } });
-  assert.equal(lane, "instinct (mail failed)");
-  assert.match(q.updates.at(-1)[1].check, /mail failed \(mail script answered "forbidden"\)/);
-  assert.ok(d.alreadyMailed({ check: q.updates.at(-1)[1].check }));
-});
-
-test("mail stays off without the script secrets", () => {
-  assert.equal(d.instinctMailOn({ INSTINCT_SEND: "1", GMAIL_SCRIPT_URL: "https://script.example/exec" }), false);
-  assert.equal(d.instinctMailOn({ ...MAIL_ENV, INSTINCT_SEND: "0" }), false);
-  assert.equal(d.instinctMailOn(MAIL_ENV), true);
+test("runOnce notes a new instinct card once, then leaves it to Instinct", async () => {
+  const fresh = new FakeQueue({ submitted: [card({ lane: "instinct" })] });
+  await d.runOnce({}, { queue: fresh });
+  assert.equal(fresh.updates.length, 1);
+  for (const check of [d.INSTINCT_WAITING, "instinct: mailed to Instinct, waiting for it to pick it up"]) {
+    const q = new FakeQueue({ submitted: [card({ lane: "instinct", check })] });
+    await d.runOnce({}, { queue: q });
+    assert.equal(q.updates.length, 0);
+  }
 });
 
 test("code lane opens an issue when configured", async () => {
@@ -242,6 +222,8 @@ test("Queue reads cards and caps Result at 500 characters", async () => {
   assert.equal(c.lane, "auto");
   await q.update("abc", { result: "x".repeat(900) });
   assert.equal(calls[1][1].properties.Result.rich_text[0].text.content.length, 500);
+  await q.update("abc", { limits: "Notion only." });
+  assert.equal(calls[2][1].properties.Limits.rich_text[0].text.content, "Notion only.");
 });
 
 test("Queue needs its secrets", () => {

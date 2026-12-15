@@ -14,8 +14,8 @@ A burst of changes becomes one run. The Worker ignores the changes it makes itse
 What changes in the cloud:
 
 - **local lane**: a Worker can't reach your computer, so local cards go to the claude lane with a note.
-- **Router and checker**: uses Cloudflare's Clef model on Workers AI (`@cf/cloudflare/clef`), which takes the same questions as TypeSafe's Jev and needs no key. It costs about 7 of the free plan's 10,000 daily Workers AI units per call, so roughly 1,400 calls a day are free. A `TYPESAFE_API_KEY` secret, if set, calls Jev directly when Workers AI fails. Each fallback is logged in Observability as `workers_ai_failed`.
-- **instinct lane**: Instinct claims its cards in Notion (see "Instinct as a worker" in `../docs/agent-handoff.md`). The Worker routes cards to it and leaves them `submitted`. Once the Gmail secrets below are set, it also mails each new Instinct card from your Gmail to your Instinct inbox, once, so Instinct picks it up without waiting for its own schedule.
+- **Router and checker**: TypeSafe's Jev, called directly with the `TYPESAFE_API_KEY` secret. If that call fails, the Worker asks Cloudflare's Clef on Workers AI (`@cf/cloudflare/clef`), which takes the same questions, needs no key and costs about 7 of the free plan's 10,000 daily Workers AI units per call. Without the key, Clef answers every call. Fallbacks show in Observability as `typesafe_failed`, and a failed Clef call as `workers_ai_failed`.
+- **instinct lane**: Instinct claims its cards in Notion and takes work from nowhere else (see "Instinct as a worker" in `../docs/agent-handoff.md`). The Worker routes cards to it, leaves them `submitted`, and gives a card with no Limits the Notion-only line Instinct asks for.
 - **code lane**: opens a GitHub issue if you set `CODE_LANE_REPO` and a `GITHUB_TOKEN` secret.
 
 The Worker has a public `workers.dev` address so Notion can reach it. It answers
@@ -64,42 +64,16 @@ curl -X POST -H "Authorization: Bearer $BUMP_TOKEN" https://clugins.<your-subdom
 
 Without `BUMP_TOKEN`, `/bump` doesn't exist.
 
-## Mail Instinct cards from your Gmail
-
-A small Google Apps Script in your own Google account sends the mail from your
-Gmail. The Worker posts each card's subject and text to it with a secret. The
-script holds your Instinct address and mails only that address, so neither the
-Worker nor a card can choose who gets it. Each card is mailed once; its Check
-note then says "instinct: mailed to Instinct". No Google Cloud project, and
-nothing that expires.
-
-1. Go to script.google.com, signed in with the Gmail account that should send, and click **New project**. Name it, for example "Agent Queue mail".
-2. Replace the editor's contents with `../apps-script/instinct-mail.gs` from this repo, and save.
-3. Open **Project Settings** (the gear), scroll to **Script properties** and add two:
-   - `SECRET`: a long random string (for example from `openssl rand -hex 32`).
-   - `INSTINCT_ADDRESS`: your Instinct inbox.
-4. Click **Deploy > New deployment**, pick the type **Web app**, set **Execute as** to **Me** and **Who has access** to **Anyone**, and click **Deploy**. Google asks you to allow the script to send mail as you; allow it. If it says "Google hasn't verified this app", that's because the script is yours; continue under **Advanced**.
-5. Copy the **Web app URL** (it ends in `/exec`).
-6. In the Worker, open Settings > Variables and Secrets and add these as **Secret**: `GMAIL_SCRIPT_URL` (the web app URL) and `GMAIL_SCRIPT_SECRET` (the same string as `SECRET`). Paste them only there, not in a chat.
-
-"Anyone" means anyone with the link can call the script, but it answers
-"forbidden" without the secret and never mails anyone but your Instinct address.
-7. In the same place, add a **Text** variable `INSTINCT_SEND` set to `1`. Mail
-   starts once it and the two values above exist. Set it to `0` to stop.
+## Dashboard variables
 
 `wrangler.toml` has `keep_vars = true` and no `[vars]` block, so variables you
 set in the dashboard stay through every deploy from GitHub. Keep it that way: a
 value added to `wrangler.toml` would replace the dashboard's on each deploy.
 
-The script sends with `MailApp`, which only asks to send mail as you, not to
-read your mailbox. If you change the script later, deploy a new version under
-**Manage deployments** (pencil icon > Version: New version) so the URL stays the
-same; Google asks you to allow it again when the permission changes.
-
 ## Optional
 
-- `TYPESAFE_API_KEY` (secret): backup for when Workers AI fails.
-- `AI_MODEL` (Text variable): `@cf/cloudflare/clef-flash` is faster and uses about a sixth of the allowance, with somewhat rougher answers.
+- `TYPESAFE_API_KEY` (secret): makes Jev the router and checker, with Clef as its backup. Without it, Clef does the job alone.
+- `AI_MODEL` (Text variable): picks the Workers AI backup. `@cf/cloudflare/clef-flash` is faster and uses about a sixth of the allowance, with somewhat rougher answers.
 - Jev on Workers AI: `typesafe/jev-1.14.0` is a third-party model, so Cloudflare runs it only through an AI Gateway paid from prepaid credits. Without them every call fails with a payment error. To use it, create a gateway under AI > AI Gateway, add credits under its billing, then set the Text variables `AI_MODEL` to `typesafe/jev-1.14.0` and `AI_GATEWAY_ID` to the gateway's name.
 - Code lane: add a **Text** variable `CODE_LANE_REPO` (owner/repo) in the dashboard and add a `GITHUB_TOKEN` secret that can only open issues in that repo.
 
@@ -114,7 +88,7 @@ From any clone: `npx wrangler login`, then `npx wrangler secret put NOTION_TOKEN
 
 ## Free plan limits
 
-100,000 requests a day and 10 ms of CPU per run; waiting on Notion, Jev or Gmail
+100,000 requests a day and 10 ms of CPU per run; waiting on Notion or Workers AI
 doesn't count as CPU. Each run handles at most 10 cards per status to stay under
 50 subrequests. The backup schedule is 48 runs a day, and each webhook or bump
-adds one, well inside the free plan. Clef calls come out of the free daily Workers AI allowance.
+adds one, well inside the free plan. Jev calls are billed by TypeSafe on your key; Clef calls come out of the free daily Workers AI allowance.

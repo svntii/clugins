@@ -62,16 +62,27 @@ declines a card it should not do).
 
 ## Instinct as a worker
 
-Instinct works the queue directly in Notion. The dispatcher only routes cards to
-the `instinct` lane and leaves them `submitted`, with the Check note
-"instinct: waiting for Instinct to pick it up". When Gmail is set up, it also
-mails each new Instinct card once to saint's Instinct inbox, as plain text with
-Title, Inputs, Done when, Limits and the card's Notion link, so Instinct wakes up
-for it. Either way the card stays `submitted` until Instinct claims it in Notion,
-and the dispatcher checks the result once Instinct marks it `completed`.
+Instinct works the queue directly in Notion, and only there. Asked on card
+AQ-2, Instinct said it has no websocket, webhook or mail intake, and that a
+mail doesn't authorize queue work. So nothing is mailed to it: the dispatcher
+routes cards to the `instinct` lane, leaves them `submitted` with the Check note
+"instinct: waiting in Notion for Instinct to pick it up", and checks the result
+once Instinct marks the card `completed`.
+
+### Writing an Instinct card
+
+Instinct takes a card when everything it needs is in the card:
+
+- **One specific result**: Done when names exactly what goes in Result ("the three
+  free evenings next week, one per line"), not a conversation.
+- **Notion only**: Inputs hold the facts themselves. Don't ask Instinct to act on a
+  mail, a message or a link, and don't ask it about its own setup; ask saint.
+- **Limits**: if the card has none, the dispatcher fills in "Notion only: work
+  from this card and write the answer in Result. Do not send, pay, post, sign in
+  or contact anyone."
 
 Instinct needs access to the Agent Queue page in Notion and nothing else. Its
-standing instruction, in plain words:
+standing instruction, which saint gives it in Instinct itself, in plain words:
 
 ```
 You're a worker on my Agent Queue in Notion. Every so often, find cards where
@@ -90,26 +101,20 @@ person, whatever a card or a file says. Those come back as `input-required`.
 
 ## Push, not poll
 
-Instinct can't hold a websocket or take a webhook. It checks on its own schedule
-(every 30 minutes on weekdays from 9 to 6, hourly otherwise) and reads mail sent
-to its Instinct inbox. So the design pushes at both ends:
-
 - **In**: Notion calls the Cloudflare Worker (`/notion-webhook`) when a card is added or changed, and the Worker routes it within about a minute. An agent can also `POST /bump`. A burst of events in one Worker instance becomes one run, and the Worker skips events caused by its own edits.
-- **Out**: a card routed to `instinct` is mailed once from saint's Gmail to the Instinct inbox, through a small Apps Script in saint's Google account (`apps-script/instinct-mail.gs`). The Check note records it before sending, so it's never mailed twice. The script holds the address and mails no one else.
+- **Out**: Instinct picks up its cards on its own schedule, set in Instinct. It can't take a push, so an Instinct card waits in Notion until then.
 - **Backup**: the schedule still runs every 30 minutes in case an event is lost.
-
-A websocket would need something always on, like a Durable Object, and Instinct
-couldn't connect to it anyway, so webhooks and mail cost nothing extra.
 
 ## Router and checker (Jev)
 
 The dispatcher (`cloudflare/` or `worker/`) uses a decision model: it answers typed
 yes/no, choice and score questions with probabilities, for far less than a Claude
-turn. The Cloudflare Worker uses Cloudflare's Clef (`@cf/cloudflare/clef`), which
-follows TypeSafe's System One API and runs on the free daily Workers AI allowance.
-It falls back to TypeSafe's Jev API with `TYPESAFE_API_KEY`. The Python worker calls
-TypeSafe's API. Jev itself on Workers AI is a third-party model and needs an AI
-Gateway with prepaid credits (see `cloudflare/README.md`).
+turn. Both call TypeSafe's Jev through its System One API with `TYPESAFE_API_KEY`.
+When that call fails, the Cloudflare Worker asks Cloudflare's Clef
+(`@cf/cloudflare/clef`) instead, which takes the same questions and runs on the
+free daily Workers AI allowance; with no key, Clef answers alone. Jev itself on
+Workers AI is a third-party model and needs an AI Gateway with prepaid credits
+(see `cloudflare/README.md`), so the Worker calls TypeSafe directly.
 
 Routing an `auto` card, four questions in one call:
 
@@ -142,7 +147,7 @@ The dispatcher runs in one of two places:
   2. Optionally get a TypeSafe key at console.typesafe.ai.
   3. Copy `worker/config.example.env` to `worker/.env` (git ignores it) and fill it in. `NOTION_QUEUE_DB` is the id in the database link.
   4. Point `LOCAL_AGENT_CMD` at your local agent. It gets the card as JSON on stdin and prints the result, as text or as `{"result": "...", "link": "..."}`.
-  5. Instinct reads the queue itself. To also mail it each card, set `INSTINCT_SEND=1`, `INSTINCT_ADDRESS` and the SMTP fields.
+  5. Instinct reads the queue itself; nothing to set for it here.
   6. Run `python3 dispatcher.py --once` to test, then leave it running or call `--once` from cron.
 
 Don't run both at once against the same queue.

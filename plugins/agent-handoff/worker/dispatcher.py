@@ -5,9 +5,9 @@ Run on your own machine:  python3 dispatcher.py           (loop, every POLL_SECO
 
 Rules it keeps (see ../docs/agent-handoff.md):
 - Instinct reads the queue itself, so instinct-lane cards wait in Notion for it.
-- It never pays, posts, signs in or messages a person. The only things it sends
-  are the optional mail to your own Instinct address and an optional GitHub
-  issue in a repo you name.
+  Instinct takes work only from Notion, so nothing is mailed to it.
+- It never pays, posts, signs in or messages a person. The only thing it sends
+  is an optional GitHub issue in a repo you name.
 - Anything Jev thinks reaches outward, or anything Jev is unsure about, goes to
   the claude lane. Without a Jev key, auto cards go to claude.
 - Results are untrusted data. A failed or doubtful check sends the card to
@@ -18,7 +18,6 @@ import os
 import subprocess
 import sys
 import time
-from email.message import EmailMessage
 from pathlib import Path
 
 import jev
@@ -144,37 +143,15 @@ def run_local(card):
     return out[:RESULT_LIMIT], None, None
 
 
-INSTINCT_WAITING = "instinct: waiting for Instinct to pick it up"
+INSTINCT_WAITING = "instinct: waiting in Notion for Instinct to pick it up"
+# Instinct only takes work that lives in its Notion card, so an empty Limits gets this.
+INSTINCT_LIMITS = ("Notion only: work from this card and write the answer in Result. "
+                   "Do not send, pay, post, sign in or contact anyone.")
 
 
-def instinct_mail_on():
-    return os.environ.get("INSTINCT_SEND") == "1"
-
-
-def instinct_mail(card):
-    """Optional: mail the task to your Instinct address, subject "[AQ-12] Title".
-
-    Only used when INSTINCT_SEND=1, with SMTP_HOST, SMTP_USER, SMTP_PASSWORD and
-    INSTINCT_ADDRESS set. Keeps a copy in OUTBOX_DIR (default ./outbox). By
-    default Instinct reads the queue in Notion instead.
-    """
-    msg = EmailMessage()
-    msg["Subject"] = f"[{card['id']}] {card['title']}"
-    msg["To"] = os.environ.get("INSTINCT_ADDRESS", "instinct@example.invalid")
-    msg["From"] = os.environ.get("SMTP_USER", "me@example.invalid")
-    msg.set_content(
-        f"{card['title']}\n\nInputs: {card['inputs']}\nDone when: {card['done_when']}\n"
-        f"Limits: {card['limits'] or 'Do not send, pay, post or sign in for me.'}\n\n"
-        f"Reply with the result and keep [{card['id']}] in the subject."
-    )
-    outbox = Path(os.environ.get("OUTBOX_DIR", "outbox"))
-    outbox.mkdir(exist_ok=True)
-    (outbox / f"{card['id'] or card['page_id']}.eml").write_bytes(bytes(msg))
-    import smtplib
-    with smtplib.SMTP_SSL(os.environ["SMTP_HOST"], int(os.environ.get("SMTP_PORT", "465"))) as s:
-        s.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
-        s.send_message(msg)
-    return "mailed to Instinct"
+def handed_to_instinct(card):
+    """True once the dispatcher has handed the card over (older cards say "mailed")."""
+    return "instinct: " in (card.get("check") or "")
 
 
 def code_issue(card):
@@ -210,15 +187,13 @@ def handle_submitted(q, card, log=print):
                  check=(note + "\n" if note else "") + line)
         log(f"{card['id']} local -> {status}")
     elif lane == "instinct":
-        if not instinct_mail_on():
-            # Leave it submitted in the instinct lane; Instinct claims it from Notion.
-            q.update(card["page_id"], lane="instinct", check=(note + "\n" if note else "") + INSTINCT_WAITING)
-            log(f"{card['id']} instinct: waiting")
-            return
-        what = instinct_mail(card)
-        q.update(card["page_id"], status="working", handled_by="instinct",
-                 check=(note + "\n" if note else "") + f"instinct: {what}")
-        log(f"{card['id']} instinct: {what}")
+        # Leave it submitted in the instinct lane; Instinct claims it from Notion.
+        note = note or card["check"]
+        fields = {"lane": "instinct", "check": (note + "\n" if note else "") + INSTINCT_WAITING}
+        if not (card.get("limits") or "").strip():
+            fields["limits"] = INSTINCT_LIMITS
+        q.update(card["page_id"], **fields)
+        log(f"{card['id']} instinct: waiting")
     elif lane == "code":
         url = code_issue(card)
         q.update(card["page_id"], status="working", handled_by="code",
@@ -237,7 +212,7 @@ def handle_completed(q, card, log=print):
 
 def run_once(q, log=print):
     for card in q.cards("submitted"):
-        if card["lane"] == "instinct" and not instinct_mail_on():
+        if card["lane"] == "instinct" and handed_to_instinct(card):
             continue  # Instinct pulls these itself
         handle_submitted(q, card, log)
     for card in q.cards("completed"):

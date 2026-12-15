@@ -1,18 +1,16 @@
 # Agent Queue dispatcher on Cloudflare Workers (free plan).
 # Secrets are set with `npx wrangler secret put NAME`, never in this file:
 #   NOTION_TOKEN, NOTION_QUEUE_DB            required
-#   TYPESAFE_API_KEY                         optional backup if Workers AI fails (calls Jev directly)
+#   TYPESAFE_API_KEY                         makes Jev (TypeSafe's API) the router and checker
 #   GITHUB_TOKEN                             optional, for the code lane
 #   NOTION_WEBHOOK_SECRET                    optional, Notion webhook pushes (see README)
 #   BUMP_TOKEN                               optional, lets an agent POST /bump
-#   GMAIL_SCRIPT_URL, GMAIL_SCRIPT_SECRET    optional, mail Instinct cards from your Gmail (see README)
 name = "clugins"   # must match the Worker's name in Cloudflare
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 # Plain-text variables live in the dashboard (Settings > Variables and Secrets),
 # not here, and keep_vars stops each deploy from wiping them. Don't add a [vars]
 # block: a value set here would override the dashboard on every deploy.
-#   INSTINCT_SEND   "1" mails each Instinct card through the Apps Script; unset or "0" is off
 #   CODE_LANE_REPO  e.g. "svntii/some-repo" to open issues for code-lane cards
 keep_vars = true
 workers_dev = true    # public URL for the Notion webhook and /bump, both need a secret
@@ -28,9 +26,10 @@ enabled = true
 [triggers]
 crons = ["*/30 * * * *"]   # backup; the Notion webhook runs it as soon as a card changes
 
-# Decisions through Workers AI: Cloudflare's Clef (@cf/cloudflare/clef), which
-# answers the same questions as Jev and fits the free daily allowance. Change it
-# with an AI_MODEL dashboard variable. typesafe/jev-* also needs AI_GATEWAY_ID
+# Backup decisions through Workers AI when TypeSafe's API fails, or every call
+# without TYPESAFE_API_KEY: Cloudflare's Clef (@cf/cloudflare/clef), which answers
+# the same questions as Jev and fits the free daily allowance. Change it with an
+# AI_MODEL dashboard variable. typesafe/jev-* also needs AI_GATEWAY_ID
 # and prepaid AI Gateway credits (see README).
 [ai]
 binding = "AI"
