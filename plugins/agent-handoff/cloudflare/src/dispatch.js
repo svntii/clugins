@@ -67,41 +67,56 @@ export function aiCall(env, state, questions) {
   return args;
 }
 
-// Workers AI first, TypeSafe's own API as the backup if the binding is missing
-// or fails. Each fallback is logged so it shows in Observability.
+async function askTypeSafe(env, state, questions, fetchFn) {
+  const body = { model: env.JEV_MODEL || "jev-latest", state, questions };
+  for (let attempt = 0, delay = 500; ; attempt++, delay *= 2) {
+    const res = await fetchFn(env.TYPESAFE_API_URL || TYPESAFE_URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.TYPESAFE_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if ((res.status === 429 || res.status === 529) && attempt < 2) {
+      await new Promise((r) => setTimeout(r, delay));
+      continue;
+    }
+    if (!res.ok) throw new Error(`TypeSafe returned HTTP ${res.status}`);
+    const out = await res.json();
+    if (out && out.answers) return out.answers;
+    throw new Error("TypeSafe returned no answers");
+  }
+}
+
+async function askWorkersAI(env, state, questions) {
+  const out = await env.AI.run(...aiCall(env, state, questions));
+  if (out && out.answers) return out.answers;
+  throw new Error("Workers AI returned no answers");
+}
+
+const why = (e) => String((e && e.message) || e).slice(0, 300);
+
+// Jev through TypeSafe's own API first (TYPESAFE_API_KEY), Workers AI (Clef by
+// default) as the backup. Each fallback is logged so it shows in Observability.
 export async function askJev(env, state, questions, fetchFn = fetch) {
-  let aiError;
+  let jevError;
+  if (env.TYPESAFE_API_KEY) {
+    try {
+      return await askTypeSafe(env, state, questions, fetchFn);
+    } catch (e) {
+      jevError = e;
+      console.warn(JSON.stringify({ typesafe_failed: why(e) }));
+    }
+  }
   if (env.AI) {
     try {
-      const out = await env.AI.run(...aiCall(env, state, questions));
-      if (out && out.answers) return out.answers;
-      throw new Error("Workers AI returned no answers");
+      const answers = await askWorkersAI(env, state, questions);
+      if (jevError) console.log(JSON.stringify({ answered_by: aiModel(env) }));
+      return answers;
     } catch (e) {
-      aiError = e;
-      console.warn(JSON.stringify({ workers_ai_failed: aiModel(env), error: String(e && e.message || e).slice(0, 300) }));
+      console.warn(JSON.stringify({ workers_ai_failed: aiModel(env), error: why(e) }));
+      throw new Error(jevError ? `${jevError.message}; Workers AI: ${e.message}` : `Workers AI: ${e.message}`);
     }
   }
-  if (env.TYPESAFE_API_KEY) {
-    const body = { model: env.JEV_MODEL || "jev-latest", state, questions };
-    for (let attempt = 0, delay = 500; ; attempt++, delay *= 2) {
-      const res = await fetchFn(env.TYPESAFE_API_URL || TYPESAFE_URL, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${env.TYPESAFE_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      if ((res.status === 429 || res.status === 529) && attempt < 2) {
-        await new Promise((r) => setTimeout(r, delay));
-        continue;
-      }
-      if (!res.ok) {
-        const why = `TypeSafe returned HTTP ${res.status}`;
-        throw new Error(aiError ? `${why}; Workers AI: ${aiError.message}` : why);
-      }
-      if (aiError) console.log(JSON.stringify({ answered_by: "typesafe" }));
-      return (await res.json()).answers;
-    }
-  }
-  throw aiError || new Error("Jev is not set up");
+  throw jevError || new Error("Jev is not set up");
 }
 
 const choice = (instructions, criteria) => ({ type: "choice", instructions, criteria });

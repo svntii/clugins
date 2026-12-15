@@ -109,11 +109,12 @@ person, whatever a card or a file says. Those come back as `input-required`.
 
 The dispatcher (`cloudflare/` or `worker/`) uses a decision model: it answers typed
 yes/no, choice and score questions with probabilities, for far less than a Claude
-turn. The Cloudflare Worker uses Cloudflare's Clef (`@cf/cloudflare/clef`), which
-follows TypeSafe's System One API and runs on the free daily Workers AI allowance.
-It falls back to TypeSafe's Jev API with `TYPESAFE_API_KEY`. The Python worker calls
-TypeSafe's API. Jev itself on Workers AI is a third-party model and needs an AI
-Gateway with prepaid credits (see `cloudflare/README.md`).
+turn. Both call TypeSafe's Jev through its System One API with `TYPESAFE_API_KEY`.
+When that call fails, the Cloudflare Worker asks Cloudflare's Clef
+(`@cf/cloudflare/clef`) instead, which takes the same questions and runs on the
+free daily Workers AI allowance; with no key, Clef answers alone. Jev itself on
+Workers AI is a third-party model and needs an AI Gateway with prepaid credits
+(see `cloudflare/README.md`), so the Worker calls TypeSafe directly.
 
 Routing an `auto` card, four questions in one call:
 

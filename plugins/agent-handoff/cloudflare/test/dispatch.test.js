@@ -61,31 +61,48 @@ test("check passes, fails and is unsure", async () => {
   assert.match((await d.check(KEY, card({ result: "x" }), async () => checkAnswers({ unmet: 0.5 })))[1], /unsure/);
 });
 
-test("Workers AI is tried first, with Clef by default", async () => {
-  let called, body;
-  let fetched = false;
-  const env = { TYPESAFE_API_KEY: "k", AI: { run: async (model, b, opts) => { called = model; body = b; assert.equal(opts, undefined); return { answers: checkAnswers() }; } } };
-  const [status] = await d.check(env, card({ result: "x" }), (e, s, q) => d.askJev(e, s, q, async () => { fetched = true; }));
-  assert.equal(called, "@cf/cloudflare/clef");
-  assert.equal(body.model, "clef");
-  assert.ok(body.state && body.questions);
-  assert.equal(fetched, false);
+test("Jev through the TypeSafe key is tried first, Workers AI untouched", async () => {
+  let fetched, sent, ran = false;
+  const env = { TYPESAFE_API_KEY: "k", AI: { run: async () => { ran = true; return { answers: {} }; } } };
+  const fetchFn = async (url, init) => { fetched = url; sent = init; return { ok: true, status: 200, json: async () => ({ answers: checkAnswers() }) }; };
+  const [status] = await d.check(env, card({ result: "x" }), (e, s, q) => d.askJev(e, s, q, fetchFn));
+  assert.equal(fetched, "https://api.typesafe.ai/v1/systemone");
+  assert.equal(sent.headers.Authorization, "Bearer k");
+  assert.equal(JSON.parse(sent.body).model, "jev-latest");
+  assert.equal(ran, false);
   assert.equal(status, "completed");
 });
 
-test("TypeSafe key is the backup when Workers AI fails", async () => {
-  let fetched;
-  const env = { TYPESAFE_API_KEY: "k", AI: { run: async () => { throw new Error("ai down"); } } };
-  const fetchFn = async (url, init) => { fetched = url; return { ok: true, status: 200, json: async () => ({ answers: checkAnswers() }) }; };
-  const answers = await d.askJev(env, "s", {}, fetchFn);
-  assert.equal(fetched, "https://api.typesafe.ai/v1/systemone");
+test("Clef on Workers AI is the backup when TypeSafe fails", async () => {
+  let called, body;
+  const env = { TYPESAFE_API_KEY: "k", AI: { run: async (model, b, opts) => { called = model; body = b; assert.equal(opts, undefined); return { answers: checkAnswers() }; } } };
+  const answers = await d.askJev(env, "s", {}, async () => ({ ok: false, status: 500 }));
+  assert.equal(called, "@cf/cloudflare/clef");
+  assert.equal(body.model, "clef");
   assert.ok(answers.unmet);
+});
+
+test("a TypeSafe network error also falls back", async () => {
+  const env = { TYPESAFE_API_KEY: "k", AI: { run: async () => ({ answers: checkAnswers() }) } };
+  const answers = await d.askJev(env, "s", {}, async () => { throw new Error("connect timeout"); });
+  assert.ok(answers.unmet);
+});
+
+test("without a key, Clef on Workers AI answers alone", async () => {
+  let called;
+  const env = { AI: { run: async (m) => { called = m; return { answers: checkAnswers() }; } } };
+  await d.askJev(env, "s", {}, async () => { throw new Error("nothing should be fetched"); });
+  assert.equal(called, "@cf/cloudflare/clef");
 });
 
 test("both failing names both errors", async () => {
   const env = { TYPESAFE_API_KEY: "k", AI: { run: async () => { throw new Error("payment defaulted"); } } };
   const fetchFn = async () => ({ ok: false, status: 402 });
   await assert.rejects(d.askJev(env, "s", {}, fetchFn), /TypeSafe returned HTTP 402; Workers AI: payment defaulted/);
+});
+
+test("TypeSafe with no Workers AI binding reports its own error", async () => {
+  await assert.rejects(d.askJev({ TYPESAFE_API_KEY: "k" }, "s", {}, async () => ({ ok: false, status: 401 })), /TypeSafe returned HTTP 401/);
 });
 
 test("Workers AI failure with no key is reported", async () => {
